@@ -77,13 +77,13 @@ jobs:
 
           while time.time() < deadline:
               status = run(["kaggle", "kernels", "status", kernel])
-              status_text = status.stdout + "\\n" + status.stderr
+              status_text = status.stdout + "\n" + status.stderr
               print(status_text.strip(), flush=True)
               if status.returncode:
                   print("Kaggle status query failed; retrying after 20 seconds.", flush=True)
               else:
                   logs = run(["kaggle", "kernels", "logs", kernel])
-                  log_text = logs.stdout + "\\n" + logs.stderr
+                  log_text = logs.stdout + "\n" + logs.stderr
                   if logs.returncode == 0 and log_text.strip():
                       print(log_text[-16000:], flush=True)
                       match = url_re.search(log_text)
@@ -91,8 +91,8 @@ jobs:
                           url = match.group(0)
                           print("GRADIO_UPLOAD_URL=" + url, flush=True)
                           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-                              summary.write("## Video upload page is ready\\n\\n")
-                              summary.write("[Open photo/video upload page](" + url + ")\\n")
+                              summary.write("## Video upload page is ready\n\n")
+                              summary.write("[Open photo/video upload page](" + url + ")\n")
                           sys.exit(0)
                   else:
                       print("Kaggle execution log is not available yet.", flush=True)
