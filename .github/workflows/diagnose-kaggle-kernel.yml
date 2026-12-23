@@ -1,10 +1,10 @@
-name: Diagnose Kaggle Token and Notebook Owner
+name: Get WAN 2.2 Upload Link
 
 on:
   workflow_dispatch:
     inputs:
-      confirm_diagnostic:
-        description: "Verify Kaggle token identity and notebook owner (no GPU)"
+      confirm:
+        description: "Read the existing Kaggle run logs and find the upload page (does not launch a new GPU run)"
         required: true
         type: boolean
         default: true
@@ -13,45 +13,79 @@ permissions:
   contents: read
 
 jobs:
-  inspect:
-    if: inputs.confirm_diagnostic
+  get-link:
+    if: inputs.confirm
     runs-on: ubuntu-latest
     environment: github-pages
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Verify token identity matches notebook owner
+      - name: Configure Kaggle token
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API }}
         run: |
           set -euo pipefail
           test -n "$KAGGLE_API_TOKEN" || { echo "::error::KAGGLE_API secret is empty or unavailable in environment github-pages."; exit 1; }
-          python - <<'PY'
-          import json, os, sys, urllib.request
-          token = os.environ["KAGGLE_API_TOKEN"]
-          req = urllib.request.Request(
-              "https://www.kaggle.com/api/v1/oauth2/introspect",
-              data=json.dumps({"token": token}).encode(),
-              headers={"Content-Type": "application/json"},
-              method="POST",
-          )
-          with urllib.request.urlopen(req, timeout=30) as response:
-              data = json.loads(response.read().decode())
-          if data.get("active") is not True:
-              print("KAGGLE_TOKEN_VALID=false")
-              sys.exit("Kaggle token is expired, revoked, or invalid.")
-          username = data.get("username", "")
-          with open("kaggle/kernel-metadata.json", encoding="utf-8") as f:
-              metadata = json.load(f)
-          owner = metadata["id"].split("/", 1)[0]
-          print("KAGGLE_TOKEN_VALID=true")
-          print("TOKEN_ACCOUNT=" + username)
-          print("NOTEBOOK_OWNER=" + owner)
-          print("TOKEN_SCOPE=" + str(data.get("scope", "")))
-          if username.casefold() != owner.casefold():
-              sys.exit("OWNER_MISMATCH: change notebook metadata owner or use a token from the notebook owner account.")
-          print("OWNER_MATCH=true")
-          print("READY_FOR_LAUNCH=true")
+          mkdir -p "$HOME/.kaggle"
+          printf "%s" "$KAGGLE_API_TOKEN" > "$HOME/.kaggle/access_token"
+          chmod 600 "$HOME/.kaggle/access_token"
+
+      - name: Install Kaggle CLI
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install kaggle
+
+      - name: Retrieve upload link from existing notebook run
+        env:
+          KAGGLE_KERNEL: ravinaaala/wan22-single-person-replacement
+        run: |
+          set -euo pipefail
+          python -u - <<'PY'
+          import os, re, subprocess, sys, time, select
+          kernel = os.environ["KAGGLE_KERNEL"]
+          url_re = re.compile(r"https://[A-Za-z0-9.-]+\\.gradio\\.live")
+          def save_url(url):
+              print("GRADIO_UPLOAD_URL=" + url, flush=True)
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+                  f.write("## Photo/video upload page\n\n")
+                  f.write("[Open upload page](" + url + ")\n")
+          print("Checking existing Kaggle notebook status...", flush=True)
+          status = subprocess.run(["kaggle","kernels","status",kernel],text=True,capture_output=True)
+          print(status.stdout, end="")
+          if status.stderr:
+              print(status.stderr, end="", file=sys.stderr)
+          if status.returncode:
+              sys.exit("Could not read the existing Kaggle run status.")
+          print("Reading existing execution logs...", flush=True)
+          logs = subprocess.run(["kaggle","kernels","logs",kernel],text=True,capture_output=True)
+          combined = logs.stdout + "\n" + logs.stderr
+          print(combined[-18000:], flush=True)
+          match = url_re.search(combined)
+          if match:
+              save_url(match.group(0))
+              sys.exit(0)
+          state = (status.stdout + status.stderr).lower()
+          if any(word in state for word in ("complete","error","failed")):
+              sys.exit("The existing Kaggle run ended without printing a Gradio URL. A fresh run will be needed after checking its failure log.")
+          print("No URL yet; following the current run for up to 10 minutes...", flush=True)
+          proc = subprocess.Popen(["kaggle","kernels","logs",kernel,"--follow","--interval","10"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1)
+          deadline = time.time() + 600
+          try:
+              while time.time() < deadline:
+                  ready, _, _ = select.select([proc.stdout],[],[],2)
+                  if ready:
+                      line = proc.stdout.readline()
+                      if line:
+                          print(line,end="",flush=True)
+                          match = url_re.search(line)
+                          if match:
+                              save_url(match.group(0))
+                              sys.exit(0)
+                  elif proc.poll() is not None:
+                      break
+              sys.exit("No Gradio URL appeared in the existing run logs. The Kaggle session may have stopped before the web app started.")
+          finally:
+              if proc.poll() is None:
+                  proc.terminate()
+                  try: proc.wait(timeout=10)
+                  except subprocess.TimeoutExpired: proc.kill()
           PY
