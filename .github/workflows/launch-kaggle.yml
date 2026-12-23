@@ -1,10 +1,10 @@
-name: Launch WAN 2.2 on Kaggle
+name: Launch WAN 2.2 and Get Upload Link
 
 on:
   workflow_dispatch:
     inputs:
       confirm_launch:
-        description: "Launch the Kaggle GPU notebook"
+        description: "Launch the Kaggle GPU notebook and wait for the upload link"
         required: true
         type: boolean
         default: true
@@ -21,13 +21,14 @@ jobs:
     if: inputs.confirm_launch
     runs-on: ubuntu-latest
     environment: github-pages
-    timeout-minutes: 20
+    timeout-minutes: 120
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Validate Kaggle notebook files
         run: |
+          set -euo pipefail
           python -m json.tool kaggle/kernel-metadata.json >/dev/null
           python -m json.tool kaggle/wan22_person_replace.ipynb >/dev/null
           python - <<'PY'
@@ -39,7 +40,7 @@ jobs:
           print("Kaggle metadata OK:", p["id"])
           PY
 
-      - name: Configure Kaggle credentials
+      - name: Configure Kaggle token
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API }}
         run: |
@@ -54,10 +55,51 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install kaggle
 
-      - name: Push notebook and start Kaggle run
+      - name: Push notebook and start Kaggle execution
         run: |
           set -euo pipefail
           kaggle kernels push -p kaggle
-          echo "Kaggle notebook submitted."
-          echo "Notebook: https://www.kaggle.com/code/ravinaaala/wan22-single-person-replacement"
-          echo "Open the notebook's Output/Logs to get the temporary Gradio upload link after setup finishes."
+          echo "Kaggle notebook submitted; waiting for Gradio public upload URL."
+
+      - name: Wait for Gradio upload URL and publish it in GitHub Actions
+        env:
+          KAGGLE_KERNEL: ravinaaala/wan22-single-person-replacement
+        run: |
+          set -euo pipefail
+          python -u - <<'PY'
+          import os, re, subprocess, sys, time
+          kernel = os.environ["KAGGLE_KERNEL"]
+          deadline = time.time() + 6900
+          url_re = re.compile(r"https://[A-Za-z0-9.-]+\.gradio\.live")
+          cmd = ["kaggle", "kernels", "logs", kernel, "--follow", "--interval", "10"]
+          print("Streaming Kaggle notebook logs; waiting for gradio.live URL...", flush=True)
+          proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+          try:
+              while time.time() < deadline:
+                  line = proc.stdout.readline()
+                  if line:
+                      print(line, end="", flush=True)
+                      match = url_re.search(line)
+                      if match:
+                          url = match.group(0)
+                          print("\nGRADIO_UPLOAD_URL=" + url, flush=True)
+                          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                              summary.write("## Video upload page is ready\n\n")
+                              summary.write("[Open photo/video upload page](" + url + ")\n")
+                          sys.exit(0)
+                      low = line.lower()
+                      if "kernel execution finished" in low or "kernel execution failed" in low:
+                          sys.exit("Kaggle notebook stopped before a Gradio upload URL appeared.")
+                  elif proc.poll() is not None:
+                      break
+                  else:
+                      time.sleep(1)
+              sys.exit("Timed out waiting for Gradio URL. Check the Kaggle log output attached to this GitHub Actions run.")
+          finally:
+              if proc.poll() is None:
+                  proc.terminate()
+                  try:
+                      proc.wait(timeout=10)
+                  except subprocess.TimeoutExpired:
+                      proc.kill()
+          PY
