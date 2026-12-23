@@ -55,6 +55,22 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install kaggle
 
+      - name: Prevent duplicate Kaggle GPU runs
+        env:
+          KAGGLE_KERNEL: ravinaaala/wan22-single-person-replacement
+        run: |
+          set -euo pipefail
+          STATUS="$(kaggle kernels status "$KAGGLE_KERNEL" 2>&1)" || {
+            echo "$STATUS"
+            echo "::error::Could not verify the existing Kaggle kernel status; refusing to start a duplicate run."
+            exit 1
+          }
+          echo "$STATUS"
+          if echo "$STATUS" | grep -Eq 'KernelWorkerStatus\\.(QUEUED|RUNNING)'; then
+            echo "::error::An existing Kaggle run is queued or running. It must finish before a new GPU run can be launched."
+            exit 1
+          fi
+
       - name: Push notebook and start Kaggle execution
         run: |
           set -euo pipefail
