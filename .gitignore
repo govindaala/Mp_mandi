@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+*.mp4
+*.safetensors
+*.gguf
+*.pt
