@@ -1,6 +1,6 @@
 {
   "id": "gvndaala/wan22-single-person-replacement",
-  "title": "WAN 2.2 Single Person Full-Body Replacement",
+  "title": "wan22-single-person-replacement",
   "code_file": "wan22_person_replace.ipynb",
   "language": "python",
   "kernel_type": "notebook",
