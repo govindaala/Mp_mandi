@@ -1,10 +1,10 @@
-name: Diagnose Kaggle Token and Kernel Access
+name: Diagnose Kaggle Token and Notebook Owner
 
 on:
   workflow_dispatch:
     inputs:
       confirm_diagnostic:
-        description: "Check Kaggle token validity, permissions and notebook access (no GPU)"
+        description: "Verify Kaggle token identity and notebook owner (no GPU)"
         required: true
         type: boolean
         default: true
@@ -19,14 +19,17 @@ jobs:
     environment: github-pages
     timeout-minutes: 10
     steps:
-      - name: Check Kaggle token without exposing it
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify token identity matches notebook owner
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API }}
         run: |
           set -euo pipefail
           test -n "$KAGGLE_API_TOKEN" || { echo "::error::KAGGLE_API secret is empty or unavailable in environment github-pages."; exit 1; }
           python - <<'PY'
-          import json, os, sys, urllib.request, urllib.error
+          import json, os, sys, urllib.request
           token = os.environ["KAGGLE_API_TOKEN"]
           req = urllib.request.Request(
               "https://www.kaggle.com/api/v1/oauth2/introspect",
@@ -34,50 +37,21 @@ jobs:
               headers={"Content-Type": "application/json"},
               method="POST",
           )
-          try:
-              with urllib.request.urlopen(req, timeout=30) as response:
-                  data = json.loads(response.read().decode())
-          except urllib.error.HTTPError as e:
-              print("TOKEN_INTROSPECTION_HTTP_STATUS=" + str(e.code))
+          with urllib.request.urlopen(req, timeout=30) as response:
+              data = json.loads(response.read().decode())
+          if data.get("active") is not True:
               print("KAGGLE_TOKEN_VALID=false")
-              sys.exit(1)
-          active = data.get("active") is True
-          print("KAGGLE_TOKEN_VALID=" + str(active).lower())
-          if not active:
-              print("DIAGNOSIS=Token expired, revoked, or invalid. A new token must be generated in Kaggle.")
-              sys.exit(1)
-          print("KAGGLE_TOKEN_USERNAME=" + str(data.get("username", "unknown")))
-          print("KAGGLE_TOKEN_SCOPE=" + str(data.get("scope", "")))
-          print("KAGGLE_TOKEN_EXP=" + str(data.get("exp", "unknown")))
-          scopes = set(str(data.get("scope", "")).split())
-          missing = [s for s in ("kernels.get:*", "kernels.update:*") if s not in scopes and s.split(":")[0] + ":*" not in scopes]
-          if missing:
-              print("MISSING_KERNEL_SCOPES=" + ",".join(missing))
-              print("DIAGNOSIS=Token is valid, but does not show the required notebook read/update scopes.")
-              sys.exit(2)
-          print("KERNEL_SCOPES_OK=true")
+              sys.exit("Kaggle token is expired, revoked, or invalid.")
+          username = data.get("username", "")
+          with open("kaggle/kernel-metadata.json", encoding="utf-8") as f:
+              metadata = json.load(f)
+          owner = metadata["id"].split("/", 1)[0]
+          print("KAGGLE_TOKEN_VALID=true")
+          print("TOKEN_ACCOUNT=" + username)
+          print("NOTEBOOK_OWNER=" + owner)
+          print("TOKEN_SCOPE=" + str(data.get("scope", "")))
+          if username.casefold() != owner.casefold():
+              sys.exit("OWNER_MISMATCH: change notebook metadata owner or use a token from the notebook owner account.")
+          print("OWNER_MATCH=true")
+          print("READY_FOR_LAUNCH=true")
           PY
-
-      - name: Configure Kaggle CLI using token only
-        env:
-          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.kaggle"
-          printf "%s" "$KAGGLE_API_TOKEN" > "$HOME/.kaggle/access_token"
-          chmod 600 "$HOME/.kaggle/access_token"
-
-      - name: Install Kaggle CLI
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install kaggle
-
-      - name: Check notebook access without starting GPU
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/kaggle-remote"
-          kaggle kernels pull gvndaala/wan22-single-person-replacement -p "$RUNNER_TEMP/kaggle-remote" -m
-          echo "KAGGLE_KERNEL_PULL=success"
-          echo "REMOTE_METADATA_BEGIN"
-          cat "$RUNNER_TEMP/kaggle-remote/kernel-metadata.json"
-          echo "REMOTE_METADATA_END"
