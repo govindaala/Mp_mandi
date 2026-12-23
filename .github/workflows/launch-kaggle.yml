@@ -67,33 +67,33 @@ jobs:
         run: |
           set -euo pipefail
           python -u - <<'PY'
-          import os, re, subprocess, sys, time
+          import os, re, subprocess, sys, time, select
           kernel = os.environ["KAGGLE_KERNEL"]
           deadline = time.time() + 6900
-          url_re = re.compile(r"https://[A-Za-z0-9.-]+\.gradio\.live")
+          url_re = re.compile(r"https://[A-Za-z0-9.-]+\\.gradio\\.live")
           cmd = ["kaggle", "kernels", "logs", kernel, "--follow", "--interval", "10"]
           print("Streaming Kaggle notebook logs; waiting for gradio.live URL...", flush=True)
           proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
           try:
               while time.time() < deadline:
-                  line = proc.stdout.readline()
-                  if line:
-                      print(line, end="", flush=True)
-                      match = url_re.search(line)
-                      if match:
-                          url = match.group(0)
-                          print("\nGRADIO_UPLOAD_URL=" + url, flush=True)
-                          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-                              summary.write("## Video upload page is ready\n\n")
-                              summary.write("[Open photo/video upload page](" + url + ")\n")
-                          sys.exit(0)
-                      low = line.lower()
-                      if "kernel execution finished" in low or "kernel execution failed" in low:
-                          sys.exit("Kaggle notebook stopped before a Gradio upload URL appeared.")
+                  ready, _, _ = select.select([proc.stdout], [], [], 2)
+                  if ready:
+                      line = proc.stdout.readline()
+                      if line:
+                          print(line, end="", flush=True)
+                          match = url_re.search(line)
+                          if match:
+                              url = match.group(0)
+                              print("\\nGRADIO_UPLOAD_URL=" + url, flush=True)
+                              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                                  summary.write("## Video upload page is ready\\n\\n")
+                                  summary.write("[Open photo/video upload page](" + url + ")\\n")
+                              sys.exit(0)
+                          low = line.lower()
+                          if "kernel execution finished" in low or "kernel execution failed" in low:
+                              sys.exit("Kaggle notebook stopped before a Gradio upload URL appeared.")
                   elif proc.poll() is not None:
                       break
-                  else:
-                      time.sleep(1)
               sys.exit("Timed out waiting for Gradio URL. Check the Kaggle log output attached to this GitHub Actions run.")
           finally:
               if proc.poll() is None:
