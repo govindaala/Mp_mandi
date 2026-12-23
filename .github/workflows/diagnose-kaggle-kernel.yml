@@ -1,0 +1,57 @@
+name: Diagnose Kaggle Kernel Record
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_diagnostic:
+        description: "Inspect the existing Kaggle kernel record only (does not start GPU)"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    if: inputs.confirm_diagnostic
+    runs-on: ubuntu-latest
+    environment: github-pages
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure Kaggle credentials
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API }}
+        run: |
+          set -euo pipefail
+          test -n "$KAGGLE_USERNAME"
+          test -n "$KAGGLE_API_TOKEN"
+          mkdir -p "$HOME/.kaggle"
+          printf "%s" "$KAGGLE_API_TOKEN" > "$HOME/.kaggle/access_token"
+          chmod 600 "$HOME/.kaggle/access_token"
+
+      - name: Install Kaggle CLI
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install kaggle
+
+      - name: Pull remote kernel metadata without launching GPU
+        run: |
+          set +e
+          mkdir -p "$RUNNER_TEMP/kaggle-remote"
+          kaggle kernels pull gvndaala/wan22-single-person-replacement -p "$RUNNER_TEMP/kaggle-remote" -m
+          result=$?
+          echo "REMOTE_PULL_EXIT_CODE=$result"
+          if [ "$result" -eq 0 ]; then
+            echo "REMOTE_METADATA_BEGIN"
+            cat "$RUNNER_TEMP/kaggle-remote/kernel-metadata.json"
+            echo "REMOTE_METADATA_END"
+            echo "REMOTE_KERNEL_EXISTS=true"
+          else
+            echo "REMOTE_KERNEL_EXISTS=false_or_pull_failed"
+            exit "$result"
+          fi
