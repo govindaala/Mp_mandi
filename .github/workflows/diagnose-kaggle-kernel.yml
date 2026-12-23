@@ -34,58 +34,56 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install kaggle
 
-      - name: Retrieve upload link from existing notebook run
+      - name: Poll existing Kaggle run and retrieve upload link
         env:
           KAGGLE_KERNEL: ravinaaala/wan22-single-person-replacement
         run: |
           set -euo pipefail
           python -u - <<'PY'
-          import os, re, subprocess, sys, time, select
+          import os, re, subprocess, sys, time
           kernel = os.environ["KAGGLE_KERNEL"]
-          url_re = re.compile(r"https://[A-Za-z0-9.-]+\\.gradio\\.live")
-          def save_url(url):
+          # Correctly match the literal dots in a gradio.live hostname.
+          url_re = re.compile(r"https://[A-Za-z0-9.-]+\.gradio\.live")
+          deadline = time.time() + 11 * 60
+
+          def command(args):
+              return subprocess.run(args, text=True, capture_output=True)
+
+          def publish(url):
               print("GRADIO_UPLOAD_URL=" + url, flush=True)
               with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
-                  f.write("## Photo/video upload page\n\n")
-                  f.write("[Open upload page](" + url + ")\n")
-          print("Checking existing Kaggle notebook status...", flush=True)
-          status = subprocess.run(["kaggle","kernels","status",kernel],text=True,capture_output=True)
-          print(status.stdout, end="")
-          if status.stderr:
-              print(status.stderr, end="", file=sys.stderr)
-          if status.returncode:
-              sys.exit("Could not read the existing Kaggle run status.")
-          print("Reading existing execution logs...", flush=True)
-          logs = subprocess.run(["kaggle","kernels","logs",kernel],text=True,capture_output=True)
-          combined = logs.stdout + "\n" + logs.stderr
-          print(combined[-18000:], flush=True)
-          match = url_re.search(combined)
-          if match:
-              save_url(match.group(0))
-              sys.exit(0)
-          state = (status.stdout + status.stderr).lower()
-          if any(word in state for word in ("complete","error","failed")):
-              sys.exit("The existing Kaggle run ended without printing a Gradio URL. A fresh run will be needed after checking its failure log.")
-          print("No URL yet; following the current run for up to 10 minutes...", flush=True)
-          proc = subprocess.Popen(["kaggle","kernels","logs",kernel,"--follow","--interval","10"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1)
-          deadline = time.time() + 600
-          try:
-              while time.time() < deadline:
-                  ready, _, _ = select.select([proc.stdout],[],[],2)
-                  if ready:
-                      line = proc.stdout.readline()
-                      if line:
-                          print(line,end="",flush=True)
-                          match = url_re.search(line)
-                          if match:
-                              save_url(match.group(0))
-                              sys.exit(0)
-                  elif proc.poll() is not None:
-                      break
-              sys.exit("No Gradio URL appeared in the existing run logs. The Kaggle session may have stopped before the web app started.")
-          finally:
-              if proc.poll() is None:
-                  proc.terminate()
-                  try: proc.wait(timeout=10)
-                  except subprocess.TimeoutExpired: proc.kill()
+                  f.write("## Photo/video upload page\n\n[Open upload page](" + url + ")\n")
+
+          while time.time() < deadline:
+              status = command(["kaggle", "kernels", "status", kernel])
+              output = status.stdout + "\n" + status.stderr
+              print(output.strip(), flush=True)
+              if status.returncode:
+                  sys.exit("Kaggle status check failed; see the error above.")
+
+              logs = command(["kaggle", "kernels", "logs", kernel])
+              log_text = logs.stdout + "\n" + logs.stderr
+              if logs.returncode == 0:
+                  match = url_re.search(log_text)
+                  if match:
+                      publish(match.group(0))
+                      sys.exit(0)
+                  if log_text.strip():
+                      print(log_text[-12000:], flush=True)
+              else:
+                  print("Saved logs are not available yet: " + log_text[-2000:], flush=True)
+
+              state_match = re.search(r"KernelWorkerStatus\.([A-Z_]+)", output)
+              state = state_match.group(1) if state_match else "UNKNOWN"
+              if state in ("ERROR", "CANCEL_ACKNOWLEDGED"):
+                  sys.exit("Kaggle reports terminal state " + state + "; inspect the execution output before relaunching.")
+              if state == "COMPLETE":
+                  sys.exit("Kaggle run completed but no Gradio URL was found in its logs.")
+              if state not in ("QUEUED", "RUNNING"):
+                  print("Unrecognized/non-active Kaggle state: " + state, flush=True)
+
+              print("No upload URL yet; checking again in 20 seconds. No new Kaggle run is being started.", flush=True)
+              time.sleep(20)
+
+          sys.exit("Timed out waiting for the existing Kaggle run. No new GPU run was started.")
           PY
