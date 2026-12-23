@@ -70,7 +70,7 @@ jobs:
           import os, re, subprocess, sys, time
           kernel = os.environ["KAGGLE_KERNEL"]
           deadline = time.time() + 6900
-          url_re = re.compile(r"https://[A-Za-z0-9.-]+\\.gradio\\.live")
+          url_re = re.compile(r"https://[A-Za-z0-9.-]+\.gradio\.live")
 
           def run(args):
               return subprocess.run(args, text=True, capture_output=True)
@@ -97,7 +97,7 @@ jobs:
                   else:
                       print("Kaggle execution log is not available yet.", flush=True)
 
-                  state_match = re.search(r"KernelWorkerStatus\\.([A-Z_]+)", status_text)
+                  state_match = re.search(r"KernelWorkerStatus\.([A-Z_]+)", status_text)
                   state = state_match.group(1) if state_match else "UNKNOWN"
                   if state in ("ERROR", "CANCEL_ACKNOWLEDGED"):
                       sys.exit("Kaggle reports terminal state " + state + " before the upload URL appeared.")
