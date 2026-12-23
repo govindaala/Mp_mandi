@@ -1,0 +1,70 @@
+name: Launch WAN 2.2 on Kaggle
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_launch:
+        description: "Launch the Kaggle GPU notebook"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kaggle-wan22-launch
+  cancel-in-progress: false
+
+jobs:
+  launch:
+    if: inputs.confirm_launch
+    runs-on: ubuntu-latest
+    environment: github-pages
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Kaggle notebook files
+        run: |
+          python -m json.tool kaggle/kernel-metadata.json >/dev/null
+          python -m json.tool kaggle/wan22_person_replace.ipynb >/dev/null
+          python - <<'PY'
+          import json
+          p=json.load(open("kaggle/kernel-metadata.json"))
+          assert p.get("id") == "gvndaala/wan22-single-person-replacement", p.get("id")
+          assert p.get("enable_gpu") is True
+          assert p.get("enable_internet") is True
+          print("Kaggle metadata OK:", p["id"])
+          PY
+
+      - name: Configure Kaggle credentials
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_API: ${{ secrets.KAGGLE_API }}
+        run: |
+          set -euo pipefail
+          test -n "$KAGGLE_USERNAME" || { echo "::error::KAGGLE_USERNAME secret is empty or unavailable in environment github-pages."; exit 1; }
+          test -n "$KAGGLE_API" || { echo "::error::KAGGLE_API secret is empty or unavailable in environment github-pages."; exit 1; }
+          mkdir -p "$HOME/.kaggle"
+          python - <<'PY'
+          import json, os
+          p=os.path.expanduser("~/.kaggle/kaggle.json")
+          with open(p,"w") as f:
+              json.dump({"username":os.environ["KAGGLE_USERNAME"],"key":os.environ["KAGGLE_API"]},f)
+          os.chmod(p,0o600)
+          PY
+
+      - name: Install Kaggle CLI
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install kaggle
+
+      - name: Push notebook and start Kaggle run
+        run: |
+          set -euo pipefail
+          kaggle kernels push -p kaggle
+          echo "Kaggle notebook submitted."
+          echo "Notebook: https://www.kaggle.com/code/gvndaala/wan22-single-person-replacement"
+          echo "Open the notebook's Output/Logs to get the temporary Gradio upload link after setup finishes."
