@@ -16,6 +16,19 @@ def normalize_video(source, target, seconds=7):
     cmd=["ffmpeg","-y","-i",str(source),"-t",str(seconds),"-vf","scale='min(480,iw)':-2:force_original_aspect_ratio=decrease,fps=16","-an","-c:v","libx264","-preset","veryfast","-crf","20","-pix_fmt","yuv420p",str(target)]
     subprocess.run(cmd,check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE); return str(target)
 
+def show_first_frame(video):
+    if video is None: return None
+    work=Path(tempfile.mkdtemp(prefix="wan_frame_"))
+    normalized=normalize_video(video,work/"normalized.mp4")
+    cap=cv2.VideoCapture(normalized); ok,frame=cap.read(); cap.release()
+    if not ok: return None
+    return cv2.cvtColor(frame,cv2.COLOR_BGR2RGB)
+
+def select_point(image, evt: gr.SelectData):
+    if evt.index is None: return 0,0
+    px,py=evt.index
+    return int(px),int(py)
+
 def preview_mask(video,x,y):
     if video is None: raise gr.Error("Upload a video first.")
     work=Path(tempfile.mkdtemp(prefix="wan_preview_")); normalized=normalize_video(video,work/"normalized.mp4")
@@ -41,9 +54,12 @@ with gr.Blocks(title="WAN 2.2 Single Person Replacement") as demo:
     with gr.Row():
         video=gr.Video(label="Original video")
         reference=gr.Image(label="Replacement reference image",type="filepath")
+    first_frame=gr.Image(label="Click the person to select (coordinates fill automatically)")
+    video.change(show_first_frame,video,first_frame)
     with gr.Row():
-        x=gr.Number(label="Target point X (pixels)",value=240,precision=0)
-        y=gr.Number(label="Target point Y (pixels)",value=240,precision=0)
+        x=gr.Number(label="Target X (pixels)",value=240,precision=0)
+        y=gr.Number(label="Target Y (pixels)",value=240,precision=0)
+    first_frame.select(select_point,first_frame,[x,y])
     prompt=gr.Textbox(label="Prompt",value="Replace the selected person with the reference character. Preserve the source video's pose, body movement and timing.")
     negative=gr.Textbox(label="Negative prompt",value="blurry, distorted anatomy, extra limbs, flicker, text, watermark")
     preview=gr.Button("Preview selected-person mask")
