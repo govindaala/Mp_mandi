@@ -41,11 +41,9 @@ jobs:
 
       - name: Configure Kaggle credentials
         env:
-          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API }}
         run: |
           set -euo pipefail
-          test -n "$KAGGLE_USERNAME" || { echo "::error::KAGGLE_USERNAME secret is empty or unavailable in environment github-pages."; exit 1; }
           test -n "$KAGGLE_API_TOKEN" || { echo "::error::KAGGLE_API secret is empty or unavailable in environment github-pages."; exit 1; }
           mkdir -p "$HOME/.kaggle"
           printf "%s" "$KAGGLE_API_TOKEN" > "$HOME/.kaggle/access_token"
