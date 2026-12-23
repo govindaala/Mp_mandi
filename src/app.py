@@ -9,7 +9,7 @@ ROOT=Path("/kaggle/working/Mp_mandi")
 WORKFLOW=ROOT/"workflows/wan22_animate_api.json"
 SAM_CKPT="/kaggle/working/sam2.1_hiera_base_plus.pt"
 SAM_CONFIG="configs/sam2.1/sam2.1_hiera_b+.yaml"
-COMFY=ComfyUIClient()
+COMFY=ComfyUIClient()\nos.chdir("/kaggle/working/sam2")
 
 def normalize_video(source, target, seconds=7):
     cmd=["ffmpeg","-y","-i",str(source),"-t",str(seconds),"-vf","scale='min(480,iw)':-2:force_original_aspect_ratio=decrease,fps=16","-an","-c:v","libx264","-preset","veryfast","-crf","20","-pix_fmt","yuv420p",str(target)]
