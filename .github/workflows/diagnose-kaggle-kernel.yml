@@ -1,10 +1,10 @@
-name: Diagnose Kaggle Kernel Record
+name: Diagnose Kaggle Token and Kernel Access
 
 on:
   workflow_dispatch:
     inputs:
       confirm_diagnostic:
-        description: "Inspect the existing Kaggle kernel record only (does not start GPU)"
+        description: "Check Kaggle token validity, permissions and notebook access (no GPU)"
         required: true
         type: boolean
         default: true
@@ -19,17 +19,50 @@ jobs:
     environment: github-pages
     timeout-minutes: 10
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Configure Kaggle credentials
+      - name: Check Kaggle token without exposing it
         env:
-          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API }}
         run: |
           set -euo pipefail
-          test -n "$KAGGLE_USERNAME"
-          test -n "$KAGGLE_API_TOKEN"
+          test -n "$KAGGLE_API_TOKEN" || { echo "::error::KAGGLE_API secret is empty or unavailable in environment github-pages."; exit 1; }
+          python - <<'PY'
+          import json, os, sys, urllib.request, urllib.error
+          token = os.environ["KAGGLE_API_TOKEN"]
+          req = urllib.request.Request(
+              "https://www.kaggle.com/api/v1/oauth2/introspect",
+              data=json.dumps({"token": token}).encode(),
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=30) as response:
+                  data = json.loads(response.read().decode())
+          except urllib.error.HTTPError as e:
+              print("TOKEN_INTROSPECTION_HTTP_STATUS=" + str(e.code))
+              print("KAGGLE_TOKEN_VALID=false")
+              sys.exit(1)
+          active = data.get("active") is True
+          print("KAGGLE_TOKEN_VALID=" + str(active).lower())
+          if not active:
+              print("DIAGNOSIS=Token expired, revoked, or invalid. A new token must be generated in Kaggle.")
+              sys.exit(1)
+          print("KAGGLE_TOKEN_USERNAME=" + str(data.get("username", "unknown")))
+          print("KAGGLE_TOKEN_SCOPE=" + str(data.get("scope", "")))
+          print("KAGGLE_TOKEN_EXP=" + str(data.get("exp", "unknown")))
+          scopes = set(str(data.get("scope", "")).split())
+          missing = [s for s in ("kernels.get:*", "kernels.update:*") if s not in scopes and s.split(":")[0] + ":*" not in scopes]
+          if missing:
+              print("MISSING_KERNEL_SCOPES=" + ",".join(missing))
+              print("DIAGNOSIS=Token is valid, but does not show the required notebook read/update scopes.")
+              sys.exit(2)
+          print("KERNEL_SCOPES_OK=true")
+          PY
+
+      - name: Configure Kaggle CLI using token only
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API }}
+        run: |
+          set -euo pipefail
           mkdir -p "$HOME/.kaggle"
           printf "%s" "$KAGGLE_API_TOKEN" > "$HOME/.kaggle/access_token"
           chmod 600 "$HOME/.kaggle/access_token"
@@ -39,19 +72,12 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install kaggle
 
-      - name: Pull remote kernel metadata without launching GPU
+      - name: Check notebook access without starting GPU
         run: |
-          set +e
+          set -euo pipefail
           mkdir -p "$RUNNER_TEMP/kaggle-remote"
           kaggle kernels pull gvndaala/wan22-single-person-replacement -p "$RUNNER_TEMP/kaggle-remote" -m
-          result=$?
-          echo "REMOTE_PULL_EXIT_CODE=$result"
-          if [ "$result" -eq 0 ]; then
-            echo "REMOTE_METADATA_BEGIN"
-            cat "$RUNNER_TEMP/kaggle-remote/kernel-metadata.json"
-            echo "REMOTE_METADATA_END"
-            echo "REMOTE_KERNEL_EXISTS=true"
-          else
-            echo "REMOTE_KERNEL_EXISTS=false_or_pull_failed"
-            exit "$result"
-          fi
+          echo "KAGGLE_KERNEL_PULL=success"
+          echo "REMOTE_METADATA_BEGIN"
+          cat "$RUNNER_TEMP/kaggle-remote/kernel-metadata.json"
+          echo "REMOTE_METADATA_END"
