@@ -1,14 +1,9 @@
 name: MimicMotion — Kaggle T4 candidate smoke test
 
 on:
+  # GPU smoke tests are intentionally manual: code commits must not
+  # unexpectedly consume Kaggle GPU quota or launch duplicate runs.
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/mimicmotion-t4-smoke.yml'
-      - 'config/replacement_model.json'
-      - 'kaggle/kernel/**'
-      - 'kaggle/**'
 
 permissions:
   contents: read
