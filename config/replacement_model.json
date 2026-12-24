@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "status": "candidate_not_production",
+  "model_family": "One-to-All Animation",
+  "variant": "1.3B_2",
+  "code_repository": "https://github.com/ssj9596/One-to-All-Animation",
+  "checkpoint_repository": "MochunniaN1/One-to-All-1.3b_2",
+  "base_model_repository": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+  "precision": "fp16_or_backend_supported",
+  "target_runtime": "Kaggle T4 16GB",
+  "source_video_is_motion_reference": true,
+  "multiple_reference_images": "not_yet_verified",
+  "held_object_interaction": "not_yet_verified",
+  "preserve_original_background": "requires_masked_compositing_validation",
+  "allow_gpu_launch": false,
+  "notes": [
+    "This is not WAN 2.2 Animate. The base model is Wan 2.1 T2V 1.3B.",
+    "The upstream 1.3B implementation uses preprocessing and pose-conditioned generation.",
+    "Do not download weights or launch GPU inference until disk, precision, and end-to-end output handoff are validated."
+  ]
+}
