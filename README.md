@@ -6,17 +6,19 @@ This repository is being rebuilt around a replacement model that can run within 
 
 - The previous WAN 2.2 Animate / ComfyUI implementation has been removed from the active production path.
 - Candidate backend researched: One-to-All Animation 1.3B_2, using the Wan2.1 T2V 1.3B base model (not Wan2.2 Animate).
-- Upstream code audit found important blockers: its 1.3B inference entrypoint defaults to BF16, shows a single reference image, and uses 81-frame chunks with 5-frame overlap.
-- Kaggle T4 is compute capability 7.5; native BF16 support is not available there. An FP16 adaptation is possible only as a development task and is not yet implemented or tested.
+- Upstream code audit found important blockers: its 1.3B inference entrypoint defaults to BF16, takes one reference image, and uses 81-frame chunks with 5-frame overlap.
+- The transformer has a PyTorch scaled-dot-product-attention fallback when FlashAttention is unavailable. This makes an FP16 T4 port plausible, but does not prove that all model components work in FP16; the full pipeline remains untested.
+- Kaggle T4 is compute capability 7.5; native BF16 support is not available there. An FP16 adaptation is not yet implemented or tested.
+- The upstream script saves generated frames as PNGs, but its MP4 is a side-by-side comparison preview, not a clean final video. It does not restore the original source audio. The production adapter must take the generated PNG sequence into our FFmpeg renderer and remux the source audio.
 - The model's use of multiple reference images, preservation of held objects, and exact background preservation are not proven by the upstream entrypoint.
 - `config/replacement_model.json` records these constraints and keeps GPU launch disabled.
-- `src/model_preflight.py` checks runtime and free disk without downloading weights or allocating GPU memory; it now explicitly blocks the upstream BF16 default on pre-Ampere GPUs and blocks an unverified T4 FP16 port.
+- `src/model_preflight.py` checks runtime and free disk without downloading weights or allocating GPU memory; it blocks the upstream BF16 default on pre-Ampere GPUs and blocks an unverified T4 FP16 port.
 - No Kaggle GPU job or model download is started by this repository at this stage.
 
 ## Reusable infrastructure
 
-- `src/gpu_batch_manager.py` — sequential stage execution, checkpoints, resume support and GPU cache cleanup; its 8-frame/2-overlap helper is not the upstream model's current chunking scheme.
-- `src/render_video.py` — CPU-side FFmpeg frame rendering and original-audio remuxing.
+- `src/gpu_batch_manager.py` — sequential stage execution, checkpoints, resume support and GPU cache cleanup; its 8-frame/2-overlap helper is not connected to the upstream model's 81-frame/5-overlap chunking.
+- `src/render_video.py` — CPU-side FFmpeg frame rendering and original-audio remuxing; intended to consume the model's raw PNG sequence, not its side-by-side preview MP4.
 - `src/sam2_tracking.py` — SAM 2.1 video mask tracking utility.
 - `src/video_composite.py` — mask compositing and original-audio restoration utility.
 - `src/job_inputs.py` — validates source video/reference images and packages a durable job manifest; it does not start inference.
@@ -31,4 +33,6 @@ Do not launch Kaggle GPU inference until the selected model, required weights, d
 
 - One-to-All source: https://github.com/ssj9596/One-to-All-Animation
 - 1.3B inference entrypoint: https://github.com/ssj9596/One-to-All-Animation/blob/main/video-generation/inference_1.3b.py
+- Transformer attention fallback: https://github.com/ssj9596/One-to-All-Animation/blob/main/video-generation/opensora/model_variants/wanx_diffusers_src/transformer_wan_refextractor_2d_controlnet_last_prefix.py
+- Pipeline: https://github.com/ssj9596/One-to-All-Animation/blob/main/video-generation/opensora/sample/pipeline_wanx_vhuman_tokenreplace.py
 - Upstream README showcase: https://github.com/ssj9596/One-to-All-Animation#-showcase
