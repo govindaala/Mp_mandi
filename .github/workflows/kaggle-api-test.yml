@@ -1,0 +1,123 @@
+name: MP Mandi — GitHub to Kaggle API test
+
+on:
+  workflow_dispatch:
+  # Also allow the test to start automatically when both input files are committed.
+  push:
+    paths:
+      - "test_inputs/source_video.mp4"
+      - "test_inputs/reference_sheet.png"
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mp-mandi-kaggle-first-test
+  cancel-in-progress: false
+
+jobs:
+  kaggle-api-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+      KAGGLE_KERNEL_SLUG: mp-mandi-first-test
+      KAGGLE_DATASET_SLUG: mp-mandi-first-test-inputs
+
+    steps:
+      - name: Checkout GitHub control center
+        uses: actions/checkout@v4
+
+      - name: Check GitHub inputs and Kaggle API credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s test_inputs/source_video.mp4 || { echo "::error::Missing test_inputs/source_video.mp4"; exit 1; }
+          test -s test_inputs/reference_sheet.png || { echo "::error::Missing test_inputs/reference_sheet.png"; exit 1; }
+          test -n "$KAGGLE_USERNAME" || { echo "::error::GitHub secret KAGGLE_USERNAME is not configured"; exit 1; }
+          test -n "$KAGGLE_KEY" || { echo "::error::GitHub secret KAGGLE_KEY is not configured"; exit 1; }
+          echo "GitHub inputs found. Kaggle will be controlled only through its API."
+
+      - name: Install Kaggle API client
+        run: python -m pip install --disable-pip-version-check --upgrade kaggle
+
+      - name: Build private Kaggle input dataset from GitHub files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p kaggle/input_dataset
+          cp test_inputs/source_video.mp4 kaggle/input_dataset/source_video.mp4
+          cp test_inputs/reference_sheet.png kaggle/input_dataset/reference_sheet.png
+          python - <<'PY'
+          import json, os
+          user = os.environ["KAGGLE_USERNAME"]
+          p = "kaggle/input_dataset/dataset-metadata.json"
+          data = json.load(open(p))
+          data["id"] = f"{user}/mp-mandi-first-test-inputs"
+          json.dump(data, open(p, "w"), indent=2)
+          PY
+          kaggle datasets create -p kaggle/input_dataset --dir-mode zip || {
+            echo "Dataset already exists or create returned an error; attempting a new version."
+            kaggle datasets version -p kaggle/input_dataset -m "GitHub first-test inputs $GITHUB_SHA" --dir-mode zip
+          }
+
+      - name: Prepare Kaggle kernel metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os
+          user = os.environ["KAGGLE_USERNAME"]
+          p = "kaggle/kernel/kernel-metadata.json"
+          data = json.load(open(p))
+          data["id"] = f"{user}/mp-mandi-first-test"
+          data["dataset_sources"] = [f"{user}/mp-mandi-first-test-inputs"]
+          json.dump(data, open(p, "w"), indent=2)
+          PY
+
+      - name: Push and start Kaggle GPU kernel through API
+        working-directory: kaggle/kernel
+        run: kaggle kernels push -p .
+
+      - name: Wait for Kaggle kernel completion
+        shell: bash
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + 21000))
+          while (( SECONDS < deadline )); do
+            set +e
+            status="$(kaggle kernels status "$KAGGLE_USERNAME/$KAGGLE_KERNEL_SLUG" 2>&1)"
+            code=$?
+            set -e
+            echo "$status"
+            if (( code != 0 )); then
+              echo "Kaggle status request failed; retrying in 30 seconds."
+            elif grep -Eqi 'COMPLETE|SUCCEEDED' <<< "$status"; then
+              exit 0
+            elif grep -Eqi 'ERROR|FAILED|CANCELLED' <<< "$status"; then
+              echo "::error::Kaggle kernel ended unsuccessfully."
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "::error::Timed out waiting for Kaggle kernel."
+          exit 1
+
+      - name: Download Kaggle result through API
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p kaggle-output
+          kaggle kernels output "$KAGGLE_USERNAME/$KAGGLE_KERNEL_SLUG" -p kaggle-output
+
+      - name: Publish MP4 and logs as GitHub artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mp-mandi-kaggle-result
+          path: |
+            kaggle-output/**
+          if-no-files-found: warn
+          retention-days: 14
