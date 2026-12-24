@@ -104,6 +104,10 @@ jobs:
             code=$?
             set -e
             echo "$status"
+            if grep -Eqi "Permission ['\\"]?kernels\\.get['\\"]? was denied|kernels\\.get.*denied" <<< "$status"; then
+              echo "::error::Kaggle token can push/update kernels but cannot read kernel status. Replace KAGGLE_API with a token that includes kernels.get (or kernels.viewer) for the same Kaggle account; confirm notebook ownership matches KAGGLE_USERNAME."
+              exit 1
+            fi
             if (( code == 0 )) && grep -Eqi 'COMPLETE|SUCCEEDED' <<< "$status"; then exit 0; fi
             if (( code == 0 )) && grep -Eqi 'ERROR|FAILED|CANCELLED' <<< "$status"; then
               echo "::error::Kaggle smoke test failed."
