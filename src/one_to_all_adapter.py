@@ -13,11 +13,12 @@ import glob
 import importlib.util
 import os
 import sys
+import subprocess
 from pathlib import Path
 from typing import Any
 
 UPSTREAM_REPOSITORY = "ssj9596/One-to-All-Animation"
-UPSTREAM_COMMIT = "dd15e1a07d7db0cdd70aacf6a67892ed752aed3f"
+UPSTREAM_COMMIT = "b3c9d886c93c43e767b995e93968708ee2d410cb"
 DEFAULT_IMAGE_GUIDANCE = 2.5
 DEFAULT_POSE_GUIDANCE = 1.5
 MAX_SHORT_SIDE = 384
@@ -36,8 +37,40 @@ def validate_inputs(reference_images: list[str | Path]) -> Path:
     return ref
 
 
+def _validate_upstream_checkout(root: Path) -> None:
+    git_dir = root.parent / ".git"
+    if not git_dir.exists():
+        raise RuntimeError("Expected a Git checkout of One-to-All-Animation; refusing an unpinned source tree.")
+    result = subprocess.run(
+        ["git", "-C", str(root.parent), "rev-parse", "HEAD"],
+        text=True, capture_output=True
+    )
+    if result.returncode or result.stdout.strip() != UPSTREAM_COMMIT:
+        actual = result.stdout.strip() if result.returncode == 0 else result.stderr.strip()
+        raise RuntimeError(
+            f"One-to-All source revision mismatch: expected {UPSTREAM_COMMIT}, got {actual}"
+        )
+
+
+def _validate_model_files(root: Path, checkpoint_dir: str | Path) -> None:
+    model_root = root.parent / "pretrained_models"
+    required = [
+        model_root / "Wan2.1-T2V-1.3B-Diffusers" / "config.json",
+        root / "configs" / "wan2.1_t2v_1.3b.json",
+        root / "configs" / "wan2.1_t2v_1.3b_controlnet_2.json",
+        root / "configs" / "wan2.1_t2v_1.3b_refextractor_2d_withmask2.json",
+    ]
+    missing = [str(path) for path in required if not path.exists()]
+    ckpt_files = list(Path(checkpoint_dir).glob("*.safetensors"))
+    if missing or not ckpt_files:
+        raise FileNotFoundError(
+            f"One-to-All model files incomplete; missing={missing}, checkpoint_shards={len(ckpt_files)}"
+        )
+
+
 def _load_upstream(video_generation_dir: str | Path):
     root = Path(video_generation_dir).resolve()
+    _validate_upstream_checkout(root)
     inference_file = root / "inference_1.3b.py"
     if not inference_file.is_file():
         raise FileNotFoundError(f"One-to-All inference file missing: {inference_file}")
@@ -71,6 +104,15 @@ def prepare_pose_cache(
     root = Path(video_generation_dir).resolve()
     sys.path.insert(0, str(root)) if str(root) not in sys.path else None
     os.chdir(root)
+    _validate_upstream_checkout(root)
+    model_root = root.parent / "pretrained_models" / "process_checkpoint"
+    preprocess_files = [
+        model_root / "pose2d" / "vitpose_h_wholebody.onnx",
+        model_root / "det" / "yolov10m.onnx",
+    ]
+    missing = [str(path) for path in preprocess_files if not path.is_file()]
+    if missing:
+        raise FileNotFoundError(f"Required One-to-All pose preprocessing weights are missing: {missing}")
     import infer_preprocess
 
     infer_preprocess.cache_base_dir = str(Path(cache_root).resolve())
@@ -108,6 +150,7 @@ def generate_frames(
     pose_guidance: float = DEFAULT_POSE_GUIDANCE,
 ) -> dict[str, Any]:
     """Generate numbered PNG frames from one prepared upstream pose cache."""
+    _validate_model_files(Path(video_generation_dir).resolve(), checkpoint_dir)
     module, torch = _load_upstream(video_generation_dir)
     cache = Path(cache_dir).resolve()
     output = Path(output_frame_dir).resolve()
