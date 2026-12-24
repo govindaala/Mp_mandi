@@ -19,9 +19,6 @@ def track_regions_with_boxes(
     regions entries: {"id": positive int, "name": str, "box_xyxy": [x1,y1,x2,y2]}.
     Missing propagated masks are treated as errors; no nearest-frame mask copying.
     """
-    import torch
-    from sam2.build_sam import build_sam2_video_predictor
-
     frames = sorted(Path(frames_dir).glob("*.jpg"))
     if not frames:
         raise RuntimeError("No extracted frames available for SAM2.")
@@ -38,6 +35,9 @@ def track_regions_with_boxes(
 
     output = Path(output_root)
     output.mkdir(parents=True, exist_ok=True)
+    import torch
+    from sam2.build_sam import build_sam2_video_predictor
+
     predictor = build_sam2_video_predictor(
         str(config), str(checkpoint),
         device="cuda" if torch.cuda.is_available() else "cpu",
