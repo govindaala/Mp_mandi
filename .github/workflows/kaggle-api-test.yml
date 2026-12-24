@@ -2,12 +2,6 @@ name: MP Mandi — GitHub to Kaggle API test
 
 on:
   workflow_dispatch:
-  # Also allow the test to start automatically when both input files are committed.
-  push:
-    paths:
-      - "test_inputs/source_video.mp4"
-      - "test_inputs/reference_sheet.png"
-    branches: [main]
 
 permissions:
   contents: read
@@ -30,6 +24,26 @@ jobs:
     steps:
       - name: Checkout GitHub control center
         uses: actions/checkout@v4
+
+      - name: Safety gate — require verified MimicMotion adapter
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, sys
+          cfg = json.load(open("config/replacement_model.json", encoding="utf-8"))
+          blockers = []
+          if cfg.get("status") != "production_ready": blockers.append("model is not production_ready")
+          if cfg.get("allow_gpu_launch") is not True: blockers.append("allow_gpu_launch is false")
+          if cfg.get("production_adapter_status") != "verified": blockers.append("MimicMotion adapter is not verified")
+          if cfg.get("vae_cpu_offload_implemented") != "verified": blockers.append("CPU VAE decode is not verified")
+          if cfg.get("project_batching_compatible") != "verified": blockers.append("8-frame/2-overlap mapping is not verified")
+          if blockers:
+              print("::error::Kaggle launch blocked before Kaggle API/GPU startup:")
+              for item in blockers: print(" - " + item)
+              sys.exit(1)
+          print("All model launch gates passed.")
+          PY
 
       - name: Check GitHub inputs and Kaggle API credentials
         shell: bash
