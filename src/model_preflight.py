@@ -60,8 +60,30 @@ def evaluate_preflight(config: dict[str, Any], runtime: dict[str, Any],
         reasons.append("CUDA GPU is not available.")
     if runtime.get("free_disk_bytes", 0) < required_free_disk_bytes:
         reasons.append("Free disk is below the configured safety reserve.")
-    if not runtime.get("gpus"):
+    gpus = runtime.get("gpus") or []
+    if not gpus:
         reasons.append("No GPU details were detected.")
+
+    # The upstream inference entrypoint defaults to BF16. NVIDIA T4 is
+    # compute capability 7.5 and does not provide native BF16 tensor support.
+    # An FP16 port may be possible, but it must be implemented and tested
+    # before the config can safely select fp16.
+    if config.get("upstream_default_precision") == "bfloat16":
+        for gpu in gpus:
+            capability = gpu.get("compute_capability") or []
+            if len(capability) >= 2 and tuple(capability[:2]) < (8, 0):
+                reasons.append(
+                    "GPU lacks native BF16 support required by the upstream default; "
+                    "an FP16 model port is not yet verified."
+                )
+                break
+
+    if config.get("fp16_port_status") != "verified":
+        if config.get("target_runtime") == "Kaggle T4 16GB":
+            reasons.append("The FP16 adaptation for the target Kaggle T4 has not been verified.")
+
+    if config.get("upstream_reference_image_count", 1) != 1:
+        reasons.append("Unexpected upstream reference-image contract.")
     return {
         "ok": not reasons,
         "reasons": reasons,
