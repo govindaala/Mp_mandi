@@ -200,21 +200,7 @@ def run_candidate(video: Path, reference: Path, output_dir: Path,
     install_runtime_dependencies(repo_dir)
 
     # Download only after caller has passed the explicit preflight gate.
-    weights = download_weights(repo_dir, work_dir)
-    shutil.copy2(weights["checkpoint"], repo_dir / "models" / "MimicMotion_1-1.pth")
-    (repo_dir / "models" / "stable-video-diffusion-img2vid-xt-1-1").parent.mkdir(
-        parents=True, exist_ok=True
-    )
-    if Path(weights["base_model"]).resolve() != (
-        repo_dir / "models" / "stable-video-diffusion-img2vid-xt-1-1"
-    ).resolve():
-        target = repo_dir / "models" / "stable-video-diffusion-img2vid-xt-1-1"
-        if target.exists():
-            shutil.rmtree(target)
-        shutil.copytree(weights["base_model"], target)
-    for name, source in weights["pose_models"].items():
-        shutil.copy2(source, repo_dir / "models" / "DWPose" / name)
-
+    # Download directly into the pinned checkout: avoid a second multi-GB copy.\n    weights = download_weights(repo_dir, repo_dir)\n
     config = work_dir / "mp_mandi_mimicmotion.yaml"
     write_inference_config(config, video, reference, fps, resolution=resolution)
     raw_output = work_dir / "mimicmotion_output"

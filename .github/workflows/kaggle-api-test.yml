@@ -38,6 +38,8 @@ jobs:
           if cfg.get("production_adapter_status") != "verified": blockers.append("MimicMotion adapter is not verified")
           if cfg.get("vae_cpu_offload_implemented") != "verified": blockers.append("CPU VAE decode is not verified")
           if cfg.get("project_batching_compatible") != "verified": blockers.append("8-frame/2-overlap mapping is not verified")
+          if cfg.get("person_object_mask_status") != "verified": blockers.append("source person and held-object masks are not verified")
+          if cfg.get("compositing_status") != "verified": blockers.append("background composite and hand/object occlusion are not verified")
           if blockers:
               print("::error::Kaggle launch blocked before Kaggle API/GPU startup:")
               for item in blockers: print(" - " + item)

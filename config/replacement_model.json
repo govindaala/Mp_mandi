@@ -42,8 +42,11 @@
     "Official sample config uses 72 output frames with 6-frame overlap. The 16-frame U-Net tile mode and CPU VAE route need explicit implementation and T4 validation.",
     "MimicMotion generates a new human video; it does not itself preserve the original background or arbitrary held objects.",
     "Do not download weights, push a GPU kernel, or start inference until the adapter, CPU VAE decode, frame mapping, disk estimate and preflight tests pass.",
-    "One-to-All and all Wan2.1/Wan2.2 code paths are retired from the selected path and must not be called."
+    "One-to-All and all Wan2.1/Wan2.2 code paths are retired from the selected path and must not be called.",
+    "Generation adapter alone is not sufficient for production: source-person masks, held-object masks, background composite and hand/object occlusion must be implemented and visually validated."
   ],
   "official_entrypoint": "inference.py",
-  "official_config": "configs/test.yaml"
+  "official_config": "configs/test.yaml",
+  "person_object_mask_status": "not_implemented",
+  "compositing_status": "not_implemented"
 }
