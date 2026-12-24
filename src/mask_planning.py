@@ -43,7 +43,7 @@ def select_held_objects(
     detections: Iterable[dict[str, Any]],
     wrist_points: Iterable[tuple[float, float]],
     image_size: tuple[int, int],
-    max_distance_ratio: float = 0.14,
+    max_distance_ratio: float = 0.10,
     max_object_area_ratio: float = 0.50,
 ) -> list[dict[str, Any]]:
     """Choose the closest non-person detection to each visible wrist.
@@ -102,7 +102,7 @@ def build_region_plan(
     generated_detections: Iterable[dict[str, Any]],
     source_wrist_points: Iterable[tuple[float, float]],
     source_image_size: tuple[int, int],
-    max_hand_object_distance_ratio: float = 0.14,
+    max_hand_object_distance_ratio: float = 0.10,
 ) -> dict[str, Any]:
     """Create SAM2 box prompts for source objects and generated-person mask."""
     source_items = list(source_detections)
