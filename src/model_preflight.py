@@ -45,7 +45,13 @@ def evaluate_preflight(config: dict[str, Any], runtime: dict[str, Any],
     if not config.get("allow_gpu_launch", False):
         reasons.append("GPU launch is disabled in model configuration.")
     if config.get("production_adapter_status") != "verified":
-        reasons.append("MimicMotion Kaggle adapter and CPU VAE decode are not implemented and verified.")
+        reasons.append("MimicMotion adapter and CPU VAE decode are implemented but not runtime-verified.")
+    if config.get("person_object_mask_status") != "verified":
+        reasons.append("Source-person and held-object masks are not integrated and visually verified.")
+    if config.get("compositing_status") != "verified":
+        reasons.append("Original-background compositing and hand/object occlusion are not visually verified.")
+    if config.get("hf_access_status") != "verified":
+        reasons.append("Gated Stable Video Diffusion model access/token provisioning is not verified.")
     if not runtime.get("cuda_available", False):
         reasons.append("CUDA GPU is not available.")
     if runtime.get("free_disk_bytes", 0) < required_free_disk_bytes:

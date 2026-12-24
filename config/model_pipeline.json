@@ -58,17 +58,18 @@
       "runtime": "Kaggle T4 16GB candidate",
       "gpu_load": true,
       "unload_after": true,
-      "status": "adapter_implemented_runtime_unverified",
+      "status": "adapter_implemented_but_blocked_pending_access_and_runtime_validation",
       "tile_frames": 16,
       "tile_overlap_frames": 6,
       "official_16_frame_unet_min_vram_gb": 8,
       "vae_decoder": "CPU FP32 patch implemented; Kaggle T4 runtime validation required",
       "known_gaps": [
-        "VAE CPU decode not wired",
         "no five-view identity fusion",
         "no original-background preservation",
         "no explicit arbitrary held-object conditioning",
-        "not T4 tested"
+        "not T4 tested",
+        "Stable Video Diffusion XT 1.1 is gated on Hugging Face; authenticated access/token delivery is not configured.",
+        "CPU FP32 VAE patch is implemented but not runtime-verified on T4."
       ],
       "base_model_repository": "stabilityai/stable-video-diffusion-img2vid-xt-1-1",
       "upstream_revision": "6907bdcc259a6a048d41a365e840d22274f9256c",
@@ -140,7 +141,8 @@
       "person and held-object masks pass sampled-frame visual QA",
       "background compositing and hand/object occlusion validated",
       "original audio remux and final MP4 probe pass",
-      "GitHub-to-Kaggle API input and output handoff verified"
+      "GitHub-to-Kaggle API input and output handoff verified",
+      "Hugging Face gated SVD access accepted and a secure token delivery path is verified"
     ]
   },
   "not_selected_or_not_needed": [

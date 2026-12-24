@@ -43,6 +43,18 @@ class ModelPreflightTests(unittest.TestCase):
         self.assertTrue(any("adapter" in reason.lower() for reason in result["reasons"]))
         self.assertTrue(any("8-frame/2-overlap" in reason for reason in result["reasons"]))
 
+    def test_missing_masks_composite_and_hf_access_block_launch(self):
+        config = dict(self.config, status="production_ready", allow_gpu_launch=True,
+                       production_adapter_status="verified", project_batching_compatible="verified",
+                       person_object_mask_status="not_implemented",
+                       compositing_status="not_implemented",
+                       hf_access_status="blocked_gated_repo_token_not_provisioned")
+        result = evaluate_preflight(config, self.runtime)
+        self.assertFalse(result["ok"])
+        self.assertTrue(any("held-object masks" in reason for reason in result["reasons"]))
+        self.assertTrue(any("compositing" in reason for reason in result["reasons"]))
+        self.assertTrue(any("gated" in reason for reason in result["reasons"]))
+
 
 if __name__ == "__main__":
     unittest.main()

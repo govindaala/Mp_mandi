@@ -9,7 +9,7 @@ Official sources:
 - Model weights: https://huggingface.co/tencent/MimicMotion
 - SVD base: https://huggingface.co/stabilityai/stable-video-diffusion-img2vid-xt-1-1
 
-MimicMotion is not WAN-based. It requires the Stable Video Diffusion XT 1.1 base model, MimicMotion checkpoint and two DWPose ONNX models. The official README states that the 16-frame U-Net can require at least 8 GB VRAM, while VAE decoding can require 16 GB; CPU VAE decoding is suggested for limited memory. The official sample uses 72-frame sequences and 6-frame tile overlap. No Kaggle T4 execution has verified the 16-frame + CPU-VAE configuration.
+MimicMotion is not WAN-based. It requires the Stable Video Diffusion XT 1.1 base model, MimicMotion checkpoint and two DWPose ONNX models. The SVD XT 1.1 Hugging Face repository is gated: an account must accept the Stability AI license and authenticated access is required. The current GitHub-to-Kaggle workflow has no verified secure token-delivery path, so model download remains blocked. The official README states that the 16-frame U-Net can require at least 8 GB VRAM, while VAE decoding can require 16 GB; CPU VAE decoding is suggested for limited memory. The official sample uses 72-frame sequences and 6-frame tile overlap. No Kaggle T4 execution has verified the 16-frame + CPU-VAE configuration.
 
 ## Important limitations
 

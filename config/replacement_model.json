@@ -44,10 +44,12 @@
     "Do not download weights, push a GPU kernel, or start inference until the adapter, CPU VAE decode, frame mapping, disk estimate and preflight tests pass.",
     "One-to-All and all Wan2.1/Wan2.2 code paths are retired from the selected path and must not be called.",
     "Generation adapter alone is not sufficient for production: source-person masks, held-object masks, background composite and hand/object occlusion must be implemented and visually validated.",
-    "A pinned inference adapter and CPU FP32 VAE decode patch are now committed, but neither has run on Kaggle T4; do not mark verified until the GPU smoke test and full frame alignment checks pass."
+    "A pinned inference adapter and CPU FP32 VAE decode patch are now committed, but neither has run on Kaggle T4; do not mark verified until the GPU smoke test and full frame alignment checks pass.",
+    "The required Stable Video Diffusion XT 1.1 Hugging Face repository is gated and requires agreeing to the Stability AI license and authenticated Hugging Face access. No HF token provisioning path is configured in the current GitHub-to-Kaggle workflow."
   ],
   "official_entrypoint": "inference.py",
   "official_config": "configs/test.yaml",
   "person_object_mask_status": "not_implemented",
-  "compositing_status": "not_implemented"
+  "compositing_status": "not_implemented",
+  "hf_access_status": "blocked_gated_repo_token_not_provisioned"
 }
