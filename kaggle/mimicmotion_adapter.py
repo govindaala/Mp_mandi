@@ -31,7 +31,7 @@ def patch_cpu_vae_decode(pipeline_file: str | Path) -> None:
     """Decode on the Kaggle T4 in small FP16 chunks, with a safe CPU fallback."""
     path = Path(pipeline_file)
     source = path.read_text(encoding="utf-8")
-    old = "            self.vae.decoder.to(device)\\n            frames = self.decode_latents(latents, num_frames, decode_chunk_size)"
+    old = "            self.vae.decoder.to(device)\n            frames = self.decode_latents(latents, num_frames, decode_chunk_size)"
     new = """            # MP Mandi: keep VAE decode on the T4; small chunks limit peak VRAM.
             import time
             _vae_started = time.perf_counter()
