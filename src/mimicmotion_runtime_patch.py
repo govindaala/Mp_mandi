@@ -44,18 +44,37 @@ def install_cpu_fp32_vae_decode_patch(pipeline, decode_chunk_size: int = 2) -> N
     pipeline._mp_mandi_decode_chunk_size = int(decode_chunk_size)
 
 
+def apply_upstream_cpu_decode_patch(upstream_root: str) -> str:
+    """Patch pinned upstream source to prevent moving the VAE decoder back to CUDA."""
+    from pathlib import Path
+    pipeline_file = Path(upstream_root) / "mimicmotion" / "pipelines" / "pipeline_mimicmotion.py"
+    if not pipeline_file.is_file():
+        raise FileNotFoundError(f"Pinned MimicMotion pipeline not found: {pipeline_file}")
+    source = pipeline_file.read_text(encoding="utf-8")
+    original = "            self.vae.decoder.to(device)\\n"
+    replacement = '            self.vae.to(device="cpu", dtype=torch.float32)\\n'
+    if replacement in source:
+        return "already_patched"
+    if source.count(original) != 1:
+        raise RuntimeError("Pinned MimicMotion source no longer matches the expected VAE decoder call.")
+    pipeline_file.write_text(source.replace(original, replacement), encoding="utf-8")
+    return "patched"
+
+
 def validate_tile_configuration(num_frames: int, tile_size: int = 8,
-                                tile_overlap: int = 2) -> list[list[int]]:
+                                requested_overlap: int = 2) -> list[list[int]]:
     """Mirror upstream tile-index construction and fail before inference on edge cases."""
     if num_frames < 2:
         raise ValueError("num_frames must be at least 2")
     if tile_size < 2:
         raise ValueError("tile_size must be at least 2")
-    if tile_overlap < 0 or tile_overlap >= tile_size:
-        raise ValueError("tile_overlap must be non-negative and smaller than tile_size")
+    if requested_overlap < 0 or requested_overlap >= tile_size - 1:
+        raise ValueError("requested_overlap must be non-negative and smaller than tile_size - 1")
+    # Upstream always prepends reference frame 0; compensate by adding one slot.
+    upstream_overlap = requested_overlap + 1
     indices = [
         [0, *range(i + 1, min(i + tile_size, num_frames))]
-        for i in range(0, num_frames - tile_size + 1, tile_size - tile_overlap)
+        for i in range(0, num_frames - tile_size + 1, tile_size - upstream_overlap)
     ]
     if not indices:
         raise ValueError(
