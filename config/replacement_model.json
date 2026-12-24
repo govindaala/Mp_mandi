@@ -34,6 +34,20 @@
     "The upstream showcase and inference entrypoint use a single reference image; accepting multiple uploads in this repository does not mean the model consumes all of them.",
     "The upstream inference script uses 81-frame chunks with 5-frame overlap; the repository 8-frame/2-overlap helper is not connected to this model.",
     "The upstream script writes raw generated PNG frames but creates a side-by-side comparison MP4 and does not remux the original audio. The production adapter must use the PNG sequence and the repository renderer.",
-    "Do not download weights or launch GPU inference until T4 precision, single-reference strategy, object preservation, background compositing, disk use and end-to-end output handoff are validated."
-  ]
+    "Do not download weights or launch GPU inference until T4 precision, single-reference strategy, object preservation, background compositing, disk use and end-to-end output handoff are validated.",
+    "An experimental adapter now sets the upstream build_pipe model dtype to FP16 for T4, but it is not runtime-verified and requires a pinned upstream checkout plus base model, One-to-All checkpoint shards and pose preprocessing ONNX weights.",
+    "The adapter rejects multiple reference images instead of silently ignoring all but one.",
+    "The upstream preprocessor converts the source video into pose-skeleton control frames. It does not pass the original held objects as model conditioning; preserving a guitar, book, phone or other hand-held object is therefore not supported by this adapter."
+  ],
+  "upstream_revision": "b3c9d886c93c43e767b995e93968708ee2d410cb",
+  "fp16_adapter_status": "implemented_experimental_not_runtime_verified",
+  "preprocessing_pipeline": "upstream_DWPose_and_WanPose_preprocessing_required",
+  "preprocessing_checkpoints": [
+    "pretrained_models/process_checkpoint/pose2d/vitpose_h_wholebody.onnx",
+    "pretrained_models/process_checkpoint/det/yolov10m.onnx"
+  ],
+  "reference_image_contract": "exactly_one_reference_image_enforced_by_adapter",
+  "object_conditioning": "not_present_in_upstream_pose_skeleton_conditioning",
+  "held_object_preservation": "unsupported_by_current_conditioning_and_not_claimed",
+  "production_adapter_status": "not_production_ready"
 }
