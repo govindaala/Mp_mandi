@@ -19,7 +19,18 @@ jobs:
       - name: Install lightweight test dependencies
         run: python -m pip install --disable-pip-version-check numpy opencv-python-headless pillow
       - name: Compile source and tests
-        run: python -m compileall -q src tests
+        run: python -m compileall -q src tests kaggle
+      - name: Validate Kaggle notebook JSON and code cells
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          notebook = json.loads(Path('kaggle/MP_Mandi_First_Test.ipynb').read_text())
+          assert notebook['nbformat'] == 4
+          for cell in notebook['cells']:
+              if cell['cell_type'] == 'code':
+                  compile(''.join(cell['source']), 'notebook-cell', 'exec')
+          PY
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Validate model configuration
