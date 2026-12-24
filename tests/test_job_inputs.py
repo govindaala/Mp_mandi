@@ -7,7 +7,7 @@ from src.job_inputs import validate_reference_images
 
 class JobInputTests(unittest.TestCase):
     def test_requires_at_least_one_reference(self):
-        with self.assertRaisesRegex(ValueError, "at least one"):
+        with self.assertRaisesRegex(ValueError, "At least one"):
             validate_reference_images([])
 
     def test_rejects_missing_reference(self):
