@@ -18,7 +18,16 @@ from src.model_preflight import (
 
 def run_smoke(video: Path, sheet: Path, output: Path, work: Path, frames: int) -> dict:
     from src.reference_views import split_contact_sheet, select_single_reference
-    from kaggle.mimicmotion_adapter import run_candidate
+    # Load this repository-local adapter by file path. Kaggle's preinstalled
+    # `kaggle` package shadows the repository's `kaggle/` directory as a package.
+    import importlib.util
+    adapter_path = Path(__file__).resolve().with_name("mimicmotion_adapter.py")
+    spec = importlib.util.spec_from_file_location("mp_mandi_mimicmotion_adapter", adapter_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Cannot load repository adapter: {adapter_path}")
+    adapter = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(adapter)
+    run_candidate = adapter.run_candidate
 
     if frames < 16:
         raise ValueError("Smoke test must include at least 16 source frames.")
