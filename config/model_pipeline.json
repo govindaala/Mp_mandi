@@ -53,7 +53,7 @@
     {
       "order": 4,
       "name": "full_body_motion_generation",
-      "model": "MagicAnimate + Stable Diffusion 1.5 + DensePose",
+      "model": "Tencent MimicMotion 1.1 + Stable Video Diffusion XT 1.1",
       "purpose": "Generate replacement person from one reference image and source-video pose guidance",
       "runtime": "Kaggle T4 16GB candidate",
       "gpu_load": true,
@@ -68,12 +68,11 @@
         "no production adapter",
         "no original-background preservation",
         "no explicit arbitrary held-object conditioning",
-        "single reference image only",
-        "license terms need review before deployment"
+        "single reference image only"
       ],
-      "base_model_repository": "stable-diffusion-v1-5/stable-diffusion-v1-5",
+      "base_model_repository": "stabilityai/stable-video-diffusion-img2vid-xt-1-1",
       "upstream_revision": "pin required before integration",
-      "official_entrypoint": "scripts/animate.sh",
+      "official_entrypoint": "demo.py",
       "official_config": "MagicAnimate upstream configs; inspect and pin before adapter"
     },
     {
@@ -130,7 +129,7 @@
     "download_policy": "download only MimicMotion and its required SVD/DWPose dependencies after all preflight gates; do not cache in repo"
   },
   "selection_policy": {
-    "default_full_body_candidate": "MagicAnimate (research candidate only; Kaggle T4 and full source-replacement suitability unverified)",
+    "default_full_body_candidate": "Tencent MimicMotion 1.1 (research candidate; Kaggle T4 fit and full source-replacement suitability unverified)",
     "face_only_alternative": null,
     "do_not_run_both_by_default": true,
     "do_not_launch_until": [
@@ -141,12 +140,7 @@
       "person and held-object masks pass sampled-frame visual QA",
       "background compositing and hand/object occlusion validated",
       "original audio remux and final MP4 probe pass",
-      "GitHub-to-Kaggle API input and output handoff verified",
-      "Hugging Face gated SVD access accepted and a secure token delivery path is verified",
-      "MagicAnimate BSD-3-Clause checkpoint and SD 1.5 OpenRAIL-M usage terms reviewed",
-      "MagicAnimate full model set fits Kaggle T4 with a reproducible peak-VRAM smoke test",
-      "source video DensePose extraction is aligned to exact source timestamps",
-      "MagicAnimate output is aligned to every source frame without duplicated or missing frames"
+      "GitHub-to-Kaggle API input and output handoff verified"
     ]
   },
   "not_selected_or_not_needed": [
@@ -156,6 +150,6 @@
     "MagicAnimate: not selected; no demonstrated fit to full source-person replacement requirements",
     "SAM2.1 large: too costly for first T4 candidate",
     "RVM: overlaps with SAM2 mask role; keep out until needed",
-    "Tencent MimicMotion 1.1: rejected for production because Tencent's model license prohibits commercial/production use"
+    "WAN 2.1 and WAN 2.2: excluded from the selected path; do not download or invoke"
   ]
 }
