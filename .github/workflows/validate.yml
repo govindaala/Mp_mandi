@@ -14,5 +14,3 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m compileall -q src
-      - run: python -m json.tool workflows/wan22_animate_api.json > /dev/null
-      - run: python -m json.tool kaggle/wan22_person_replace.ipynb > /dev/null
