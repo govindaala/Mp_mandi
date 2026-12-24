@@ -1,0 +1,124 @@
+name: MimicMotion — Kaggle T4 candidate smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mp-mandi-mimicmotion-t4-smoke
+  cancel-in-progress: false
+
+jobs:
+  candidate-smoke-test:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    timeout-minutes: 240
+    env:
+      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_API }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      KAGGLE_KERNEL_SLUG: mp-mandi-first-test
+      KAGGLE_DATASET_SLUG: mp-mandi-first-test-inputs
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify model-only smoke-test gates before Kaggle API
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os, sys
+          cfg=json.load(open("config/replacement_model.json", encoding="utf-8"))
+          blockers=[]
+          if cfg.get("model_family") != "Tencent MimicMotion": blockers.append("MimicMotion is not selected")
+          if cfg.get("upstream_revision") != "6907bdcc259a6a048d41a365e840d22274f9256c": blockers.append("upstream commit is not pinned")
+          if not os.environ.get("HF_TOKEN"): blockers.append("GitHub Environment secret HF_TOKEN is missing")
+          if not os.environ.get("KAGGLE_USERNAME"): blockers.append("KAGGLE_USERNAME secret is missing")
+          if not os.environ.get("KAGGLE_KEY"): blockers.append("KAGGLE_API secret is missing")
+          for p in ("test_inputs/source_video.mp4", "test_inputs/reference_sheet.png"):
+              import pathlib
+              if not pathlib.Path(p).is_file(): blockers.append(f"required input missing: {p}")
+          if blockers:
+              print("::error::Smoke test blocked before Kaggle API/GPU startup:")
+              for x in blockers: print(" - "+x)
+              sys.exit(1)
+          print("Smoke-test prerequisites present.")
+          PY
+
+      - name: Install Kaggle API
+        run: python -m pip install --disable-pip-version-check --upgrade kaggle
+
+      - name: Create private Kaggle input dataset
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p kaggle/input_dataset
+          cp test_inputs/source_video.mp4 kaggle/input_dataset/source_video.mp4
+          cp test_inputs/reference_sheet.png kaggle/input_dataset/reference_sheet.png
+          umask 077
+          printf '%s' "$HF_TOKEN" > kaggle/input_dataset/hf_token.txt
+          python - <<'PY'
+          import json, os
+          p="kaggle/input_dataset/dataset-metadata.json"
+          d=json.load(open(p))
+          d["id"]=f'{os.environ["KAGGLE_USERNAME"]}/mp-mandi-first-test-inputs'
+          d["isPrivate"]=True
+          json.dump(d, open(p,"w"), indent=2)
+          PY
+          kaggle datasets create -p kaggle/input_dataset --dir-mode zip ||             kaggle datasets version -p kaggle/input_dataset -m "MimicMotion T4 smoke inputs $GITHUB_SHA" --dir-mode zip
+
+      - name: Prepare Kaggle kernel metadata
+        run: |
+          python - <<'PY'
+          import json, os
+          p="kaggle/kernel/kernel-metadata.json"
+          d=json.load(open(p))
+          d["id"]=f'{os.environ["KAGGLE_USERNAME"]}/mp-mandi-first-test'
+          d["dataset_sources"]=[f'{os.environ["KAGGLE_USERNAME"]}/mp-mandi-first-test-inputs']
+          json.dump(d, open(p,"w"), indent=2)
+          PY
+
+      - name: Push Kaggle worker through API
+        working-directory: kaggle/kernel
+        run: kaggle kernels push -p .
+
+      - name: Wait for Kaggle GPU smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + 12600))
+          while (( SECONDS < deadline )); do
+            set +e
+            status="$(kaggle kernels status "$KAGGLE_USERNAME/$KAGGLE_KERNEL_SLUG" 2>&1)"
+            code=$?
+            set -e
+            echo "$status"
+            if (( code == 0 )) && grep -Eqi 'COMPLETE|SUCCEEDED' <<< "$status"; then exit 0; fi
+            if (( code == 0 )) && grep -Eqi 'ERROR|FAILED|CANCELLED' <<< "$status"; then
+              echo "::error::Kaggle smoke test failed."
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "::error::Kaggle smoke test timed out."
+          exit 1
+
+      - name: Download smoke-test output
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p kaggle-smoke-output
+          kaggle kernels output "$KAGGLE_USERNAME/$KAGGLE_KERNEL_SLUG" -p kaggle-smoke-output
+
+      - name: Upload smoke-test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mimicmotion-t4-smoke-test
+          path: kaggle-smoke-output/**
+          if-no-files-found: warn
+          retention-days: 14
