@@ -11,7 +11,7 @@ class MimicMotionAdapterTests(unittest.TestCase):
     def test_upstream_revision_is_pinned(self):
         self.assertEqual(len(UPSTREAM_COMMIT), 40)
 
-    def test_cpu_vae_patch_is_applied_once_and_is_idempotent(self):
+    def test_gpu_vae_patch_is_applied_once_and_is_idempotent(self):
         original = (
             "            self.vae.decoder.to(device)\n"
             "            frames = self.decode_latents(latents, num_frames, decode_chunk_size)\n"
@@ -21,8 +21,11 @@ class MimicMotionAdapterTests(unittest.TestCase):
             path.write_text(original)
             patch_cpu_vae_decode(path)
             patched = path.read_text()
-            self.assertIn("self.vae.to(device='cpu', dtype=torch.float32)", patched)
-            self.assertIn("latents = latents.to(device='cpu', dtype=torch.float32)", patched)
+            self.assertIn("self.vae.decoder.to(device)", patched)
+            self.assertIn("_decode_chunk = min(int(decode_chunk_size or 2), 2)", patched)
+            self.assertIn("MIMIC_TIMING_VAE_DECODE_GPU_SECONDS=", patched)
+            self.assertIn("VAE_GPU_OOM_FALLBACK=CPU_FP32", patched)
+            self.assertIn('self.vae.decoder.to("cpu", dtype=torch.float32)', patched)
             patch_cpu_vae_decode(path)
             self.assertEqual(path.read_text(), patched)
 
