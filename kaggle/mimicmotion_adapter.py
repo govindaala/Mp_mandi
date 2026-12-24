@@ -92,21 +92,21 @@ def patch_checkpoint_loader(loader_file: str | Path) -> None:
     """Use PyTorch's weights-only loader without the upstream invalid safe_globals call."""
     path = Path(loader_file)
     source = path.read_text(encoding="utf-8")
-    old = `    # Implement safe globals whitelist
+    old = """    # Implement safe globals whitelist
     if hasattr(torch.serialization, "safe_globals"):
         allowed_modules = ['torch', 'collections', '__main__', 'mimicmotion']
         with torch.serialization.safe_globals(*allowed_modules):
             checkpoint = torch.load(infer_config.ckpt_path, map_location="cpu", weights_only=True)
     else:
         checkpoint = torch.load(infer_config.ckpt_path, map_location="cpu", weights_only=True)
-`
-    new = `    # MP Mandi compatibility: load tensor-only state dict using PyTorch's
+"""
+    new = """    # MP Mandi compatibility: load tensor-only state dict using PyTorch's
     # restricted weights-only unpickler. The upstream safe_globals call passes
     # module-name strings as positional args, which breaks on current PyTorch.
     checkpoint = torch.load(
         infer_config.ckpt_path, map_location="cpu", weights_only=True
     )
-`
+"""
     if new in source:
         return
     count = source.count(old)
