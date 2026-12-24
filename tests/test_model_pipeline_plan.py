@@ -22,7 +22,7 @@ class ModelPipelinePlanTests(unittest.TestCase):
         self.assertEqual(data["selection_policy"]["default_full_body_candidate"],
                          "One-to-All Animation 1.3B_2")
         face_stage = next(s for s in data["stages"] if s["name"] == "face_swap_alternative")
-        self.assertIn("not the default", face_stage["known_gap"])
+        self.assertIn("Do not add to the default path", face_stage["known_gap"])
 
 
 if __name__ == "__main__":
