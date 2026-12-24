@@ -49,6 +49,45 @@ def patch_cpu_vae_decode(pipeline_file: str | Path) -> None:
     path.write_text(source.replace(old, new), encoding="utf-8")
 
 
+def patch_video_writer(utils_file: str | Path) -> None:
+    """Replace torchvision's unavailable video encoder with OpenCV MP4 writing."""
+    path = Path(utils_file)
+    source = path.read_text(encoding="utf-8")
+    expected_import = "from torchvision.io import write_video"
+    if expected_import not in source:
+        if "def save_to_mp4" in source and "cv2.VideoWriter" in source:
+            return
+        raise RuntimeError("Unexpected MimicMotion video writer source; refusing an unsafe patch.")
+    source = source.replace(expected_import, "import cv2\nimport numpy as np")
+    old_body = """def save_to_mp4(frames, save_path, fps=7):
+    frames = frames.permute((0, 2, 3, 1))  # (f, c, h, w) to (f, h, w, c)
+    Path(save_path).parent.mkdir(parents=True, exist_ok=True)
+    write_video(save_path, frames, fps=fps)
+"""
+    new_body = """def save_to_mp4(frames, save_path, fps=7):
+    frames = frames.detach().cpu().permute((0, 2, 3, 1)).numpy()
+    if frames.dtype != np.uint8:
+        if np.issubdtype(frames.dtype, np.floating) and frames.max(initial=0) <= 1.5:
+            frames = frames * 255.0
+        frames = np.clip(frames, 0, 255).astype(np.uint8)
+    height, width = frames.shape[1:3]
+    Path(save_path).parent.mkdir(parents=True, exist_ok=True)
+    writer = cv2.VideoWriter(
+        str(save_path), cv2.VideoWriter_fourcc(*"mp4v"), float(fps), (width, height)
+    )
+    if not writer.isOpened():
+        raise RuntimeError(f"OpenCV could not create MP4: {save_path}")
+    try:
+        for frame in frames:
+            writer.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
+    finally:
+        writer.release()
+"""
+    if old_body not in source:
+        raise RuntimeError("MimicMotion save_to_mp4 implementation changed; refusing patch.")
+    path.write_text(source.replace(old_body, new_body), encoding="utf-8")
+
+
 def force_dwpose_cpu(detector_file: str | Path) -> None:
     """Run ONNX pose extraction on CPU so the T4 is reserved for MimicMotion."""
     path = Path(detector_file)
@@ -77,6 +116,7 @@ def checkout_upstream(work_dir: Path) -> Path:
     if actual != UPSTREAM_COMMIT:
         raise RuntimeError(f"MimicMotion revision mismatch: {actual}")
     patch_cpu_vae_decode(repo_dir / "mimicmotion/pipelines/pipeline_mimicmotion.py")
+    patch_video_writer(repo_dir / "mimicmotion/utils/utils.py")
     force_dwpose_cpu(repo_dir / "mimicmotion/dwpose/dwpose_detector.py")
     return repo_dir
 
