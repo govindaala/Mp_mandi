@@ -31,11 +31,11 @@ def patch_cpu_vae_decode(pipeline_file: str | Path) -> None:
     """Keep temporal VAE decoding on CPU in FP32 to avoid the T4 16GB VAE peak."""
     path = Path(pipeline_file)
     source = path.read_text(encoding="utf-8")
-    old = "            self.vae.decoder.to(device)\\n            frames = self.decode_latents(latents, num_frames, decode_chunk_size)"
+    old = "            self.vae.decoder.to(device)\n            frames = self.decode_latents(latents, num_frames, decode_chunk_size)"
     new = (
-        "            # MP Mandi low-VRAM patch: decode on CPU in FP32.\\n"
-        "            self.vae.to(device='cpu', dtype=torch.float32)\\n"
-        "            latents = latents.to(device='cpu', dtype=torch.float32)\\n"
+        "            # MP Mandi low-VRAM patch: decode on CPU in FP32.\n"
+        "            self.vae.to(device='cpu', dtype=torch.float32)\n"
+        "            latents = latents.to(device='cpu', dtype=torch.float32)\n"
         "            frames = self.decode_latents(latents, num_frames, decode_chunk_size)"
     )
     if new in source:
