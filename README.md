@@ -91,3 +91,15 @@ Kaggle launch remains disabled until the T4 FP16 smoke test, separate object/per
 - `src/region_tracking.py` sends independent box prompts (one ID per person/object) to SAM2 video propagation and writes a separate mask sequence for each region. It fails if a region disappears on any frame; it does not copy a neighboring mask and pretend tracking succeeded.
 - `src/video_composite.py` can now restore original object pixels from separate object masks above the generated person layer, while keeping the original background outside the person mask and remuxing original audio. Object masks must be checked carefully: if a mask includes the old hand, that hand will also be restored. Correct hand/object depth ordering is not automatically inferred.
 - These are integrated code paths, not proof of production quality. Florence-2/SAM2 model downloads, Kaggle T4 tests, mask quality, and the full user upload workflow remain unverified. GPU launch remains disabled.
+
+## First one-off Kaggle test (new)
+
+A Kaggle notebook upload interface and runner have been added for the exact first test:
+- Source clip: `1000239343.mp4` (13.12 s, 720×1280, 30 FPS, original audio).
+- Reference sheet: `1000239797(1).png` (five full-body views).
+- Notebook: `kaggle/MP_Mandi_First_Test.ipynb`.
+- Runner: `kaggle/run_test.py`.
+
+Open/import the notebook in Kaggle, set **GPU T4** and **Internet ON**, upload those two original files in the notebook widget, and press **RUN TEST**. The runner downloads the pinned One-to-All 1.3B_2/Wan2.1 base and SAM2.1 Small weights into the Kaggle session, processes masks first, unloads SAM2, runs One-to-All in FP16, composites the generated person inside the source person mask, restores a separately tracked small held-object region, and remuxes original audio. The final MP4 is written to `/kaggle/working/mp_mandi_result.mp4`.
+
+This is a **first runtime experiment**, not a claim of a proven successful render. The SAM2 prompts are calibrated to this exact 720×1280 clip (person point and held-object box). The notebook intentionally fails if the clip dimensions differ or either mask sequence is incomplete. The first run may expose T4 precision, dependency, memory, mask, or model-quality issues; those logs will identify the exact failing stage. The notebook uses the front-facing first panel as the single One-to-All reference because the current upstream inference entrypoint does not fuse all five views. All five panels are extracted and retained, but only one is consumed by the model in this first test.
