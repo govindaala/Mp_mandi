@@ -36,7 +36,8 @@ No WAN 2.1 or WAN 2.2 model is part of the selected path. One-to-All is retired 
 - `src/florence2_objects.py`, `src/region_tracking.py`, `src/sam2_tracking.py`: object proposal and tracking scaffolds; not yet integrated into the MimicMotion runner.
 - `src/video_composite.py`: background/object compositing helper; hand/object ordering still needs visual validation.
 - `src/render_video.py` and `src/finalize_kaggle_result.py`: GitHub CPU render and original-audio remux path.
-- `.github/workflows/kaggle-api-test.yml`: GitHub Actions to Kaggle API orchestration; launch gate remains closed.
+- `.github/workflows/mimicmotion-t4-smoke.yml`: separate short model-only T4 smoke test; it does not create a final replacement video.
+- `.github/workflows/kaggle-api-test.yml`: full pipeline workflow; launch gate remains closed.
 
 ## Current verified status
 
@@ -45,5 +46,7 @@ No WAN 2.1 or WAN 2.2 model is part of the selected path. One-to-All is retired 
 - GitHub CPU unit validation: previous run `51501185539` passed; latest configuration update is being validated.
 - Kaggle T4 smoke test: not run.
 - Original background, person/object masks and hand-object compositing: not integrated/verified.
-- Original source video and reference image are **not present** at `test_inputs/source_video.mp4` and `test_inputs/reference_sheet.png` in GitHub. The Kaggle workflow therefore cannot start until those exact supplied files are transferred by the automated pipeline.
+- Original source video and reference image are **not present** at `test_inputs/source_video.mp4` and `test_inputs/reference_sheet.png` in GitHub.
+- The smoke test also requires a GitHub Environment secret named `HF_TOKEN`; the previous environment audit showed only `KAGGLE_API` and `KAGGLE_USERNAME`, not HF_TOKEN. The workflow passes the token through the private Kaggle input dataset and never prints it.
+- The smoke test cannot start until the exact supplied video/reference files are present in `test_inputs/` and HF_TOKEN is configured.
 - GPU launch: disabled.
