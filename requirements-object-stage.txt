@@ -1,0 +1,9 @@
+# Install into the Kaggle T4 environment after its compatible PyTorch/CUDA stack is ready.
+# Florence-2 object detection
+transformers>=4.45,<5
+timm>=1.0.9
+einops>=0.8
+Pillow
+opencv-python-headless
+# SAM2 must be installed from the official Meta repository at a reviewed, pinned commit.
+# Do not install torch from this file; use the Kaggle image's CUDA-compatible build.

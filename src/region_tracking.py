@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Iterable
 import cv2
 import numpy as np
-import torch
 
 
 def track_regions_with_boxes(
@@ -20,6 +19,7 @@ def track_regions_with_boxes(
     regions entries: {"id": positive int, "name": str, "box_xyxy": [x1,y1,x2,y2]}.
     Missing propagated masks are treated as errors; no nearest-frame mask copying.
     """
+    import torch
     from sam2.build_sam import build_sam2_video_predictor
 
     frames = sorted(Path(frames_dir).glob("*.jpg"))
