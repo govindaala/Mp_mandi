@@ -5,9 +5,11 @@ This repository is being rebuilt around a replacement model that can run within 
 ## Current status
 
 - The previous WAN 2.2 Animate / ComfyUI implementation has been removed.
-- No replacement model is installed or launchable yet.
-- No Kaggle GPU job is started by this repository at this stage.
-- The replacement model must be validated for GPU memory, disk footprint, multi-reference identity consistency, pose and hand/object interaction before a new upload workflow is enabled.
+- Candidate backend selected: One-to-All Animation 1.3B_2, using the Wan2.1 T2V 1.3B base model (not Wan2.2 Animate).
+- The candidate is not production-ready: multi-reference identity consistency, hand/object interaction, background preservation and T4 precision still require validation.
+- `config/replacement_model.json` records the candidate and keeps GPU launch disabled.
+- `src/model_preflight.py` checks runtime and free disk without downloading weights or allocating GPU memory; it fails closed until the model is explicitly validated.
+- No Kaggle GPU job or model download is started by this repository at this stage.
 
 ## Reusable infrastructure
 
