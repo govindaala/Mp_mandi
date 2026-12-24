@@ -133,7 +133,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          find kaggle-output -maxdepth 3 -type f -printf '%p %s bytes\\n'
+          find kaggle-output -maxdepth 3 -type f -printf '%p %s bytes'
           payload="$(find kaggle-output -type f -name 'mp_mandi_payload.zip' -print -quit)"
           test -n "$payload" || { echo "::error::Kaggle payload ZIP not found"; exit 1; }
           mkdir -p kaggle-payload
