@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 240
     env:
       KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
-      KAGGLE_KEY: ${{ secrets.KAGGLE_API }}
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API }}
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
       KAGGLE_KERNEL_SLUG: mp-mandi-first-test
       KAGGLE_DATASET_SLUG: mp-mandi-first-test-inputs
@@ -38,7 +38,7 @@ jobs:
           if cfg.get("upstream_revision") != "6907bdcc259a6a048d41a365e840d22274f9256c": blockers.append("upstream commit is not pinned")
           if not os.environ.get("HF_TOKEN"): blockers.append("GitHub Environment secret HF_TOKEN is missing")
           if not os.environ.get("KAGGLE_USERNAME"): blockers.append("KAGGLE_USERNAME secret is missing")
-          if not os.environ.get("KAGGLE_KEY"): blockers.append("KAGGLE_API secret is missing")
+          if not os.environ.get("KAGGLE_API_TOKEN"): blockers.append("KAGGLE_API secret is missing")
           inputs = {
               "Batter bach payega #herdarkside #cricketlover #sareelook #fastbowler #viralreels.mp4": 4583959,
               "1798074610680.png": 4296367,
