@@ -28,7 +28,7 @@ class ModelPreflightTests(unittest.TestCase):
     def test_candidate_model_is_blocked(self):
         result = evaluate_preflight(self.config, self.runtime)
         self.assertFalse(result["ok"])
-        self.assertTrue(any("candidate" in reason.lower() for reason in result["reasons"]))
+        self.assertTrue(any("not production-ready" in reason for reason in result["reasons"]))
 
     def test_low_disk_is_blocked(self):
         runtime = dict(self.runtime, free_disk_bytes=2 * 1024**3)

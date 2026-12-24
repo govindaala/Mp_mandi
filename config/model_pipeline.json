@@ -69,7 +69,11 @@
         "no original-background preservation",
         "no explicit arbitrary held-object conditioning",
         "not T4 tested"
-      ]
+      ],
+      "base_model_repository": "stabilityai/stable-video-diffusion-img2vid-xt-1-1",
+      "upstream_revision": "6907bdcc259a6a048d41a365e840d22274f9256c",
+      "official_entrypoint": "inference.py",
+      "official_config": "configs/test.yaml"
     },
     {
       "order": 5,

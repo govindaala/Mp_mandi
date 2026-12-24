@@ -91,7 +91,7 @@ def create_job(source_video: str | Path, reference_images: Iterable[str | Path],
         "notes": [
             "Inputs are validated and packaged.",
             "No model weights were downloaded and no GPU inference was started.",
-            "The current One-to-All candidate's multi-reference behavior is not verified."
+            "The selected MimicMotion candidate consumes one reference image; multi-view fusion is not supported by its upstream inference entrypoint."
         ]
     }
     manifest_path = job_dir / "job_manifest.json"

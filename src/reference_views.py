@@ -1,6 +1,6 @@
 """Split a multi-view reference contact sheet into individual view images.
 
-The current One-to-All adapter accepts one reference image only. For a five-view
+The selected MimicMotion upstream inference accepts one reference image only. For a five-view
 sheet, the front-facing first panel is selected explicitly for that adapter;
 the remaining panels are preserved as separate assets for future multi-view
 identity fusion. No synthetic or generated reference is substituted.

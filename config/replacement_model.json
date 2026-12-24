@@ -4,7 +4,7 @@
   "model_family": "Tencent MimicMotion",
   "variant": "MimicMotion_1-1 with 16-frame inference tiles",
   "code_repository": "https://github.com/Tencent/MimicMotion",
-  "upstream_revision": "main (pin a commit before runtime integration)",
+  "upstream_revision": "6907bdcc259a6a048d41a365e840d22274f9256c",
   "checkpoint_repository": "tencent/MimicMotion",
   "base_model_repository": "stabilityai/stable-video-diffusion-img2vid-xt-1-1",
   "pose_models": [
@@ -43,5 +43,7 @@
     "MimicMotion generates a new human video; it does not itself preserve the original background or arbitrary held objects.",
     "Do not download weights, push a GPU kernel, or start inference until the adapter, CPU VAE decode, frame mapping, disk estimate and preflight tests pass.",
     "One-to-All and all Wan2.1/Wan2.2 code paths are retired from the selected path and must not be called."
-  ]
+  ],
+  "official_entrypoint": "inference.py",
+  "official_config": "configs/test.yaml"
 }
