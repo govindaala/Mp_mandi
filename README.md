@@ -103,3 +103,19 @@ A Kaggle notebook upload interface and runner have been added for the exact firs
 Open/import the notebook in Kaggle, set **GPU T4** and **Internet ON**, upload those two original files in the notebook widget, and press **RUN TEST**. The runner downloads the pinned One-to-All 1.3B_2/Wan2.1 base and SAM2.1 Small weights into the Kaggle session, processes masks first, unloads SAM2, runs One-to-All in FP16, composites the generated person inside the source person mask, restores a separately tracked small held-object region, and remuxes original audio. The final MP4 is written to `/kaggle/working/mp_mandi_result.mp4`.
 
 This is a **first runtime experiment**, not a claim of a proven successful render. The SAM2 prompts are calibrated to this exact 720×1280 clip (person point and held-object box). The notebook intentionally fails if the clip dimensions differ or either mask sequence is incomplete. The first run may expose T4 precision, dependency, memory, mask, or model-quality issues; those logs will identify the exact failing stage. The notebook uses the front-facing first panel as the single One-to-All reference because the current upstream inference entrypoint does not fuse all five views. All five panels are extracted and retained, but only one is consumed by the model in this first test.
+
+
+## GitHub-only Kaggle API control (current)
+
+The user-facing control is GitHub Actions only. Do not open Kaggle or manually run a Kaggle notebook.
+- Press **Run workflow** on `.github/workflows/kaggle-api-test.yml`.
+- GitHub Actions publishes the two committed files in `test_inputs/` as a private Kaggle dataset using the existing `KAGGLE_USERNAME` and `KAGGLE_KEY` repository secrets.
+- Actions pushes the API worker kernel, waits for Kaggle completion, and downloads the inference payload.
+- Kaggle returns generated frames and person/object masks only.
+- GitHub Actions performs the final CPU render/composite, restores original audio, and publishes `final_replacement.mp4` as the `mp-mandi-final-video` artifact.
+
+Required exact repository input paths:
+- `test_inputs/source_video.mp4`
+- `test_inputs/reference_sheet.png`
+
+The API workflow is implemented and the repository validation passes. The two binary inputs must exist at those exact paths before Run workflow can proceed. Conversation attachments are not automatically committed to GitHub. The existing Kaggle API secrets are consumed by the workflow; their values are never read or printed.
