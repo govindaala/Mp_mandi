@@ -33,8 +33,6 @@ def install_runtime() -> None:
          "imageio==2.37.0", "imageio-ffmpeg==0.6.0", "decord",
          "einops", "timm", "ftfy", "pandarallel", "onnxruntime",
          "huggingface_hub", "safetensors", "Pillow"])
-    run([sys.executable, "-m", "pip", "install", "-q",
-         "git+https://github.com/facebookresearch/sam2.git"])
 
 
 def download_models(work: Path, upstream: Path) -> tuple[Path, Path]:
@@ -75,12 +73,14 @@ def download_models(work: Path, upstream: Path) -> tuple[Path, Path]:
     )
 
     print("MODEL_DOWNLOAD_STAGE=sam2.1_small", flush=True)
-    snapshot_download(
-        repo_id="facebook/sam2.1-hiera-small",
-        local_dir=str(work / "sam2_checkpoint"),
-        repo_type="model",
-    )
-    return checkpoint_dir, work / "sam2_checkpoint"
+    import urllib.request
+    sam2_checkpoint = work / "sam2.1_hiera_small.pt"
+    if not sam2_checkpoint.is_file():
+        urllib.request.urlretrieve(
+            "https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_small.pt",
+            sam2_checkpoint,
+        )
+    return checkpoint_dir, sam2_checkpoint
 
 
 def track_person_and_object(video_path: Path, work: Path, sam2_repo: Path,
@@ -107,21 +107,16 @@ def track_person_and_object(video_path: Path, work: Path, sam2_repo: Path,
             "Do not silently apply the wrong person/object prompt to another clip."
         )
     person_point = np.array([[400, 820]], dtype=np.float32)
-    object_box = np.array([345, 685, 382, 730], dtype=np.float32)
+    object_box = np.array([356, 696, 376, 718], dtype=np.float32)
 
     cfg = sam2_repo / "sam2" / "configs" / "sam2.1" / "sam2.1_hiera_s.yaml"
     if not cfg.is_file():
-        # Official package keeps configs in the cloned repository; resolve via package path.
-        import sam2
-        cfg = Path(sam2.__file__).resolve().parent / "configs" / "sam2.1" / "sam2.1_hiera_s.yaml"
-    ckpt_candidates = list(sam2_checkpoint.rglob("*.pt"))
-    if not ckpt_candidates:
-        ckpt_candidates = list(sam2_checkpoint.rglob("*.pth"))
-    if not ckpt_candidates:
-        raise FileNotFoundError("SAM2.1 Small checkpoint was not found in downloaded files.")
+        cfg = sam2_repo / "configs" / "sam2.1" / "sam2.1_hiera_s.yaml"
+    if not cfg.is_file() or not sam2_checkpoint.is_file():
+        raise FileNotFoundError("SAM2.1 config or checkpoint is missing.")
 
     predictor = build_sam2_video_predictor(
-        str(cfg), str(ckpt_candidates[0]), device="cuda"
+        str(cfg), str(sam2_checkpoint), device="cuda"
     )
     state = predictor.init_state(video_path=str(frames_dir))
     predictor.add_new_points_or_box(
@@ -206,10 +201,14 @@ def main() -> None:
         run(["git", "clone", "--filter=blob:none", "https://github.com/ssj9596/One-to-All-Animation.git", str(upstream)])
     run(["git", "checkout", "b3c9d886c93c43e767b995e93968708ee2d410cb"], cwd=upstream)
     checkpoint_dir, sam2_checkpoint = download_models(work, upstream)
+    sam2_repo = work / "segment-anything-2"
+    if not sam2_repo.exists():
+        run(["git", "clone", "--depth", "1", "https://github.com/facebookresearch/sam2.git", str(sam2_repo)])
+    run([sys.executable, "-m", "pip", "install", "-q", "-e", str(sam2_repo)])
 
     # SAM2 is loaded first and unloaded before One-to-All to fit a 16 GB T4.
     person_masks, object_masks = track_person_and_object(
-        video, work, upstream, sam2_checkpoint
+        video, work, sam2_repo, sam2_checkpoint
     )
 
     from src.one_to_all_adapter import prepare_pose_cache, generate_frames
