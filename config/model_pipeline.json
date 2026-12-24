@@ -58,14 +58,14 @@
       "runtime": "Kaggle T4 16GB candidate",
       "gpu_load": true,
       "unload_after": true,
-      "status": "research_adapter_components_in_progress",
-      "tile_frames": 8,
-      "tile_overlap_frames": 2,
+      "status": "adapter_implemented_runtime_unverified",
+      "tile_frames": 16,
+      "tile_overlap_frames": 6,
       "official_16_frame_unet_min_vram_gb": 8,
-      "vae_decoder": "CPU FP32 full-VAE offload patch added; Kaggle T4 runtime validation required",
+      "vae_decoder": "CPU FP32 patch present in pinned Kaggle adapter; T4 runtime validation required",
       "known_gaps": [
-        "no Kaggle T4 VRAM test",
-        "no production adapter",
+        "no Kaggle T4 runtime test",
+        "requested outer 8-frame/2-overlap batching not integrated",
         "no original-background preservation",
         "no explicit arbitrary held-object conditioning",
         "single reference image only"
@@ -135,13 +135,14 @@
     "do_not_run_both_by_default": true,
     "do_not_launch_until": [
       "MimicMotion adapter implemented against a pinned upstream commit",
-      "8-frame/2-overlap U-Net tile and CPU FP32 VAE decode pass Kaggle T4 smoke test",
+      "Official 16-frame/6-overlap inference and CPU FP32 VAE decode pass Kaggle T4 smoke test",
       "five-view to single-reference selection validated",
       "source-to-generated frame count and timestamps mapped exactly",
       "person and held-object masks pass sampled-frame visual QA",
       "background compositing and hand/object occlusion validated",
       "original audio remux and final MP4 probe pass",
-      "GitHub-to-Kaggle API input and output handoff verified"
+      "GitHub-to-Kaggle API input and output handoff verified",
+      "Requested outer 8-frame/2-overlap project batching is implemented and frame stitching is validated, or explicitly deferred in the test manifest"
     ]
   },
   "not_selected_or_not_needed": [
