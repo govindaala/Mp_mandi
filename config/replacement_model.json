@@ -66,5 +66,6 @@
     "reason": "Tencent model weights license limits use to academic, research and education; prohibits commercial/production use.",
     "usage": "Do not use in production publishing pipeline. Retain adapter only as a technical research artifact, do not run or publish its outputs.",
     "license_source": "https://huggingface.co/tencent/MimicMotion/blob/main/LICENSE"
-  }
+  },
+  "license_review_status": "not_reviewed"
 }
