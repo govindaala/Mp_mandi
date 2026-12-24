@@ -48,7 +48,8 @@ class ModelPreflightTests(unittest.TestCase):
                        production_adapter_status="verified", project_batching_compatible="verified",
                        person_object_mask_status="not_implemented",
                        compositing_status="not_implemented",
-                       hf_access_status="public_model_repo_access_not_runtime_verified",\n                       license_review_status="not_reviewed")
+                       hf_access_status="public_model_repo_access_not_runtime_verified",
+                       license_review_status="not_reviewed")
         result = evaluate_preflight(config, self.runtime)
         self.assertFalse(result["ok"])
         self.assertTrue(any("held-object masks" in reason for reason in result["reasons"]))
