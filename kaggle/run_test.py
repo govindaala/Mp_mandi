@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -185,6 +186,14 @@ def main() -> None:
     print("GPU:", torch.cuda.get_device_name(0), flush=True)
     print("CUDA:", torch.version.cuda, flush=True)
 
+    # Hard safety gate: never download model weights or spend GPU time until
+    # the selected backend is explicitly marked production-ready and enabled.
+    from src.model_preflight import read_model_config, inspect_runtime, evaluate_preflight
+    preflight = evaluate_preflight(read_model_config(), inspect_runtime())
+    print("MODEL_PREFLIGHT=" + json.dumps(preflight, indent=2), flush=True)
+    if not preflight["ok"]:
+        raise RuntimeError("Model preflight blocked before any model download/inference.")
+
     work = Path("/kaggle/working/mp_mandi_job")
     work.mkdir(parents=True, exist_ok=True)
     if not args.skip_install:
@@ -252,10 +261,15 @@ def main() -> None:
             "FP16 One-to-All inference on Kaggle T4 is experimental and this run is the first runtime test."
         ]
     }
-    report_path = work / "result_manifest.json"
+    report_path = payload / "result_manifest.json"
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    archive = Path("/kaggle/working/mp_mandi_payload.zip")
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+        for item in sorted(payload.rglob("*")):
+            if item.is_file():
+                bundle.write(item, item.relative_to(payload.parent))
     print(json.dumps(report, indent=2), flush=True)
-    print("OUTPUT_READY=" + str(output), flush=True)
+    print("PAYLOAD_READY=" + str(archive) + f" bytes={archive.stat().st_size}", flush=True)
 
 
 if __name__ == "__main__":
