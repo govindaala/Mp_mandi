@@ -1,16 +1,16 @@
 import unittest
 
-from src.one_to_all_adapter import validate_inputs
+from src.one_to_all_adapter import build_pipeline, validate_inputs
 
 
-class OneToAllAdapterContractTests(unittest.TestCase):
-    def test_rejects_multiple_reference_images_instead_of_ignoring_them(self):
-        with self.assertRaisesRegex(ValueError, "exactly one"):
-            validate_inputs(["ref_a.png", "ref_b.png"])
+class RetiredOneToAllAdapterTests(unittest.TestCase):
+    def test_legacy_input_validator_fails_before_model_loading(self):
+        with self.assertRaisesRegex(RuntimeError, "retired"):
+            validate_inputs(["ref.png"])
 
-    def test_rejects_zero_reference_images(self):
-        with self.assertRaisesRegex(ValueError, "exactly one"):
-            validate_inputs([])
+    def test_legacy_pipeline_builder_fails_before_model_loading(self):
+        with self.assertRaisesRegex(RuntimeError, "retired"):
+            build_pipeline()
 
 
 if __name__ == "__main__":
