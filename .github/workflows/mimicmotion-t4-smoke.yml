@@ -164,6 +164,42 @@ jobs:
           mkdir -p kaggle-smoke-output
           kaggle kernels output "$KAGGLE_USERNAME/$KAGGLE_KERNEL_SLUG" -p kaggle-smoke-output
 
+      - name: Print Kaggle failure details in Actions log
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          root = Path("kaggle-smoke-output")
+          if not root.exists():
+              print("KAGGLE_DIAGNOSTICS: output directory was not created; Kaggle output download may have failed.")
+              raise SystemExit(0)
+          files = list(root.rglob("*"))
+          for p in files:
+              if p.is_file():
+                  print(f"KAGGLE_OUTPUT_FILE: {p} ({p.stat().st_size} bytes)")
+          def show(label, patterns, limit):
+              matches = []
+              for pattern in patterns:
+                  matches.extend(root.rglob(pattern))
+              matches = [p for p in matches if p.is_file()]
+              if not matches:
+                  print(f"\\n===== {label}: NOT FOUND =====")
+                  return
+              p = max(matches, key=lambda x: x.stat().st_mtime)
+              data = p.read_text(encoding="utf-8", errors="replace")
+              print(f"\\n===== {label}: {p} =====")
+              if limit:
+                  lines = data.splitlines()
+                  data = "\\n".join(lines[-limit:])
+              print(data[-24000:])
+          show("KAGGLE TRACEBACK", ["traceback.txt"], 0)
+          show("RUN TEST LOG (last 180 lines)", ["run_test.log"], 180)
+          show("WORKER LOG (last 160 lines)", ["worker.log"], 160)
+          show("RUNTIME SNAPSHOT", ["runtime.json"], 0)
+          PY
+
       - name: Upload smoke-test diagnostics
         if: always()
         uses: actions/upload-artifact@v4
