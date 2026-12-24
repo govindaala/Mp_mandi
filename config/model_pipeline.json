@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "target_runtime": {
+    "provider": "Kaggle",
+    "gpu": "NVIDIA T4 16GB",
+    "policy": "one GPU-heavy model at a time; unload and clear memory before next stage",
+    "launch_enabled": false
+  },
+  "user_goal": {
+    "operation": "replace one person in an existing video with a reference person",
+    "must_preserve": [
+      "original motion and timing",
+      "body pose and gestures",
+      "facial expression and gaze as far as model supports",
+      "hand-held object appearance and position",
+      "original background outside replacement mask",
+      "original audio"
+    ],
+    "reference_images_desired": "2-4 photos from different angles",
+    "source_video_is_motion_driver": true
+  },
+  "stages": [
+    {
+      "order": 1,
+      "name": "video_preflight",
+      "model": null,
+      "purpose": "FFprobe/OpenCV metadata, frame count, FPS, resolution, audio check",
+      "runtime": "GitHub Actions CPU",
+      "gpu_load": false,
+      "unload_after": false,
+      "status": "code_present"
+    },
+    {
+      "order": 2,
+      "name": "object_understanding",
+      "model": "Florence-2-base",
+      "purpose": "Candidate automatic description/phrase grounding for objects held by the selected person; only needed to identify arbitrary objects before segmentation",
+      "runtime": "Kaggle T4 GPU, short stage",
+      "gpu_load": true,
+      "unload_after": true,
+      "status": "research_candidate_not_integrated",
+      "decision": "Do not download until a small T4 memory and detection-quality check is designed."
+    },
+    {
+      "order": 3,
+      "name": "person_and_object_masks",
+      "model": "SAM 2.1 small",
+      "purpose": "Track separate masks for the person and each held object across the video; object pixels can be composited back over the generated person",
+      "runtime": "Kaggle T4 GPU, sequential stage",
+      "gpu_load": true,
+      "unload_after": true,
+      "status": "tracking_code_scaffold_present_checkpoint_and_fp16_test_missing",
+      "decision": "Use small rather than large as first T4 candidate; separate prompts/masks are mandatory. SAM2 does not itself understand the correct hand-object depth order."
+    },
+    {
+      "order": 4,
+      "name": "pose_preprocessing",
+      "model": "One-to-All upstream VitPose whole-body ONNX + YOLOv10m ONNX",
+      "purpose": "Extract body/hand/face pose and align the reference person to the source motion",
+      "runtime": "Kaggle CPU/ONNX first; GPU only if benchmark proves necessary",
+      "gpu_load": false,
+      "unload_after": false,
+      "status": "adapter_calls_upstream_preprocessor_but_weights_not_downloaded"
+    },
+    {
+      "order": 5,
+      "name": "full_body_identity_motion_generation",
+      "model": "One-to-All Animation 1.3B_2 + Wan2.1 T2V 1.3B base",
+      "purpose": "Generate the replacement person using one reference image and the original video's pose/motion",
+      "runtime": "Kaggle T4 16GB GPU",
+      "gpu_load": true,
+      "unload_after": true,
+      "status": "experimental_fp16_adapter_code_present_not_runtime_verified",
+      "reference_images_supported": 1,
+      "known_gap": "No separate conditioning for the original held object; object interaction is not guaranteed."
+    },
+    {
+      "order": 6,
+      "name": "face_swap_alternative",
+      "model": "DreamID-V-Wan-1.3B-Faster",
+      "purpose": "Alternative face-only replacement when the requested job is face swap, or a separately evaluated face-quality branch; not the default whole-body replacement stage",
+      "runtime": "Kaggle T4 16GB GPU candidate",
+      "gpu_load": true,
+      "unload_after": true,
+      "status": "researched_not_integrated_or_runtime_verified",
+      "requirements": [
+        "Wan2.1 1.3B base",
+        "dreamidv_faster.pth",
+        "DWPose ONNX detector and pose models"
+      ],
+      "known_gap": "Official task is swapface; it does not replace the full body. Official checkpoint file is about 5.69 GB; full repository model bundle is about 12.9 GB. Do not add to the default path."
+    },
+    {
+      "order": 7,
+      "name": "identity_and_mask_compositing",
+      "model": null,
+      "purpose": "Use separate person/object masks; restore source background and original held-object pixels around the generated replacement, then blend edges",
+      "runtime": "GitHub Actions CPU/OpenCV/FFmpeg; optional Kaggle CPU",
+      "gpu_load": false,
+      "unload_after": false,
+      "status": "basic_person_mask_compositor_present_object_layering_not_implemented"
+    },
+    {
+      "order": 8,
+      "name": "final_render_and_audio",
+      "model": null,
+      "purpose": "Validate complete frame sequence, render with FFmpeg, remux original audio, probe final output",
+      "runtime": "GitHub Actions CPU",
+      "gpu_load": false,
+      "unload_after": false,
+      "status": "renderer_and_frame_validation_code_present"
+    },
+    {
+      "order": 9,
+      "name": "quality_gate",
+      "model": "Optional face-embedding similarity checker (license review required)",
+      "purpose": "Compare reference identity with sampled output frames and flag identity drift; not a substitute for visual QA",
+      "runtime": "CPU ONNX preferred",
+      "gpu_load": false,
+      "unload_after": false,
+      "status": "not_selected"
+    }
+  ],
+  "gpu_memory_policy": {
+    "max_concurrent_gpu_models": 1,
+    "after_each_gpu_stage": [
+      "delete model and pipeline references",
+      "torch.cuda.synchronize",
+      "torch.cuda.empty_cache",
+      "torch.cuda.ipc_collect",
+      "record peak and free VRAM"
+    ],
+    "download_policy": "download only the model required for the selected branch; keep weights in Kaggle working storage only for that session unless persistent cache is explicitly configured"
+  },
+  "selection_policy": {
+    "default_full_body_candidate": "One-to-All Animation 1.3B_2",
+    "face_only_alternative": "DreamID-V-Wan-1.3B-Faster",
+    "do_not_run_both_by_default": true,
+    "do_not_launch_until": [
+      "T4 FP16 smoke test passes",
+      "SAM2 small FP16 mask test passes",
+      "held-object mask/composite test passes",
+      "frame count and audio handoff pass",
+      "actual upload-to-output workflow is connected"
+    ]
+  },
+  "not_selected_or_not_needed": [
+    "Stand-In 14B: too large for 16GB T4; not a default candidate",
+    "One-to-All 14B: too large for 16GB T4",
+    "SAM2.1 large: unnecessary first choice for T4; use small candidate",
+    "RVM: generic human matting overlaps with SAM2 mask role; keep out of default pipeline",
+    "Cutie/XMem: possible mask-tracking fallback, not needed until SAM2 fails occlusion tests",
+    "InsightFace: optional QA only; model-weight licensing requires review"
+  ]
+}
