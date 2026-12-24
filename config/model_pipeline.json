@@ -33,24 +33,24 @@
     {
       "order": 2,
       "name": "object_understanding",
-      "model": "Florence-2-base",
+      "model": "Florence-2-base (microsoft/Florence-2-base)",
       "purpose": "Candidate automatic description/phrase grounding for objects held by the selected person; only needed to identify arbitrary objects before segmentation",
       "runtime": "Kaggle T4 GPU, short stage",
       "gpu_load": true,
       "unload_after": true,
-      "status": "research_candidate_not_integrated",
-      "decision": "Do not download until a small T4 memory and detection-quality check is designed."
+      "status": "code_integrated_not_t4_tested",
+      "decision": "Florence-2 base object detection adapter is integrated. It returns boxes/labels; ambiguous person/object selections must be resolved explicitly. T4 memory/runtime and detection quality remain untested."
     },
     {
       "order": 3,
       "name": "person_and_object_masks",
       "model": "SAM 2.1 small",
-      "purpose": "Track separate masks for the person and each held object across the video; object pixels can be composited back over the generated person",
+      "purpose": "Track separately prompted person and held-object boxes through the source video; produce per-region masks and fail if any frame is lost.",
       "runtime": "Kaggle T4 GPU, sequential stage",
       "gpu_load": true,
       "unload_after": true,
-      "status": "tracking_code_scaffold_present_checkpoint_and_fp16_test_missing",
-      "decision": "Use small rather than large as first T4 candidate; separate prompts/masks are mandatory. SAM2 does not itself understand the correct hand-object depth order."
+      "status": "box_prompt_tracking_integrated_not_t4_tested",
+      "decision": "Separate box-prompt masks are now supported by region_tracking.py. The job must provide distinct person/object boxes. No nearest-mask copying is used; any lost frame fails closed. SAM2 checkpoint, T4 FP16 path and occlusion quality remain unvalidated."
     },
     {
       "order": 4,
@@ -98,7 +98,8 @@
       "runtime": "GitHub Actions CPU/OpenCV/FFmpeg; optional Kaggle CPU",
       "gpu_load": false,
       "unload_after": false,
-      "status": "basic_person_mask_compositor_present_object_layering_not_implemented"
+      "status": "person_composite_and_object_restore_code_integrated_not_visual_quality_validated",
+      "known_gap": "SAM2 masks must be checked for hand/object overlap; object pixels are restored above the generated person, but hand-object depth ordering and hand segmentation are not inferred automatically."
     },
     {
       "order": 8,
@@ -141,7 +142,9 @@
       "SAM2 small FP16 mask test passes",
       "held-object mask/composite test passes",
       "frame count and audio handoff pass",
-      "actual upload-to-output workflow is connected"
+      "actual upload-to-output workflow is connected",
+      "automatic subject selection policy and manual correction path are tested",
+      "object masks are visually confirmed to exclude unwanted hand/background pixels"
     ]
   },
   "not_selected_or_not_needed": [

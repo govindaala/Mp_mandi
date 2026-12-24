@@ -83,3 +83,11 @@ The complete research-backed stage registry is `config/model_pipeline.json`. It 
 Only one GPU-heavy model may be resident at a time: Florence-2 (if needed) → unload → SAM 2.1 (if needed) → unload → One-to-All generator → unload. Pose ONNX preprocessing and final rendering should run on CPU where practical. The optional DreamID-V branch is an alternative face-only job, not another model to keep resident alongside One-to-All.
 
 Kaggle launch remains disabled until the T4 FP16 smoke test, separate object/person mask test, object restoration/compositing test, frame-count/audio handoff and complete workflow are validated.
+
+
+## Object discovery, independent masks and object restoration (code added)
+
+- `src/florence2_objects.py` runs Florence-2-base object detection on a selected frame and returns labeled bounding boxes. It does not silently decide which person is the target when several are present; the calling workflow must resolve ambiguous selections.
+- `src/region_tracking.py` sends independent box prompts (one ID per person/object) to SAM2 video propagation and writes a separate mask sequence for each region. It fails if a region disappears on any frame; it does not copy a neighboring mask and pretend tracking succeeded.
+- `src/video_composite.py` can now restore original object pixels from separate object masks above the generated person layer, while keeping the original background outside the person mask and remuxing original audio. Object masks must be checked carefully: if a mask includes the old hand, that hand will also be restored. Correct hand/object depth ordering is not automatically inferred.
+- These are integrated code paths, not proof of production quality. Florence-2/SAM2 model downloads, Kaggle T4 tests, mask quality, and the full user upload workflow remain unverified. GPU launch remains disabled.
