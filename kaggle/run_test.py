@@ -223,23 +223,13 @@ def main() -> None:
     if generation["frame_count"] <= 0:
         raise RuntimeError("One-to-All returned no generated frames.")
 
-    # Turn the exact PNG sequence into a silent video, then restore the original
-    # background and tracked held object from the source clip, and remux source audio.
-    generated_video = work / "generated_silent.mp4"
-    run([
-        "ffmpeg", "-y", "-framerate", "30", "-i", str(generated_dir / "%05d.png"),
-        "-frames:v", str(generation["frame_count"]), "-an", "-c:v", "libx264",
-        "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", str(generated_video)
-    ])
-    from src.video_composite import composite_video
-    composite_video(
-        original_video=video,
-        generated_video=generated_video,
-        mask_dir=person_masks,
-        output_video=output,
-        original_audio_video=video,
-        object_mask_dirs={"held_object": object_masks},
-    )
+    # Return raw model frames and masks. Final compositing/rendering happens on GitHub CPU.
+    payload = work / "mp_mandi_payload"
+    payload.mkdir(parents=True, exist_ok=True)
+    import shutil
+    shutil.copytree(generated_dir, payload / "generated_frames", dirs_exist_ok=True)
+    shutil.copytree(person_masks, payload / "person_masks", dirs_exist_ok=True)
+    shutil.copytree(object_masks, payload / "held_object_masks", dirs_exist_ok=True)
     report = {
         "status": "completed",
         "source_video": str(video),
@@ -251,7 +241,7 @@ def main() -> None:
         "frame_count": generation["frame_count"],
         "fps": generation["fps"],
         "resolution_generated": generation["resolution"],
-        "output": str(output),
+        "output": "GitHub Actions final render stage",
         "audio_source": "original_video",
         "background_strategy": "SAM2 person mask composite",
         "held_object_strategy": "separate SAM2 mask restored from source",
