@@ -53,7 +53,7 @@ class ModelPreflightTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertTrue(any("held-object masks" in reason for reason in result["reasons"]))
         self.assertTrue(any("compositing" in reason for reason in result["reasons"]))
-        self.assertTrue(any("gated" in reason for reason in result["reasons"]))
+        self.assertTrue(any("gated" in reason.lower() for reason in result["reasons"]))
 
 
 if __name__ == "__main__":
