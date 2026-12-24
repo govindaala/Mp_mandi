@@ -85,9 +85,19 @@ def install_runtime_dependencies(repo_dir: Path) -> None:
     # Kaggle's preinstalled torch/torchvision are deliberately retained.
     run([
         sys.executable, "-m", "pip", "install", "--disable-pip-version-check",
-        "diffusers==0.27.0", "transformers==4.49.0", "tokenizers==0.21.1",
-        "decord==0.6.0", "einops", "omegaconf", "onnxruntime", "huggingface_hub",
-        "--only-binary=tokenizers"
+        "diffusers==0.27.0", "transformers==4.44.2", "tokenizers==0.19.1",
+        "huggingface_hub==0.25.2", "decord==0.6.0", "einops", "omegaconf",
+        "onnxruntime", "--only-binary=tokenizers"
+    ], cwd=repo_dir)
+    # Fail before downloading multi-GB model weights if the pinned libraries
+    # cannot import together. Diffusers 0.27 requires cached_download, which
+    # was removed from huggingface_hub 0.26+.
+    run([
+        sys.executable, "-c",
+        "import diffusers, transformers, huggingface_hub; "
+        "from huggingface_hub import cached_download; "
+        "print('DEPENDENCY_IMPORT_OK', diffusers.__version__, "
+        "transformers.__version__, huggingface_hub.__version__)"
     ], cwd=repo_dir)
 
 
