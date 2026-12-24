@@ -43,3 +43,13 @@ Do not launch Kaggle GPU inference until the selected model, required weights, d
 - `src/output_validation.py` checks that generated PNG frames start at zero, are numbered without gaps, and match the expected source frame count when supplied.
 - `src/render_video.py` now refuses to render an incomplete or incorrectly numbered frame sequence and counts source frames with FFprobe before encoding.
 - These checks protect the final render from silently producing a shorter video when a generated frame is missing. They do not validate visual identity, object interaction, or temporal quality.
+
+
+## Experimental One-to-All adapter (GPU launch remains disabled)
+
+- `src/one_to_all_adapter.py` now contains an experimental adapter for the One-to-All 1.3B_2 inference entrypoint. It selects FP16 at the upstream model-construction boundary, rather than merely defining an unused precision helper.
+- The adapter requires the exact upstream Git revision `b3c9d886c93c43e767b995e93968708ee2d410cb`; it refuses to run against a different checkout.
+- Preprocessing requires the upstream DWPose/WanPose ONNX weights, plus the Wan2.1 T2V 1.3B base model and One-to-All 1.3B_2 safetensors checkpoint shards. The adapter does not download these files.
+- The adapter explicitly rejects anything other than one reference image. The current upstream inference path does not combine multiple reference photos.
+- The source video is converted into pose-skeleton control frames. The upstream model is not given the original held objects as a separate conditioning input. Therefore, preservation of a guitar, book, phone, or other object in the person's hands is not supported or guaranteed.
+- FP16 execution, T4 stability, output quality, identity consistency, background compositing, and object handling are not yet runtime-validated. `allow_gpu_launch` remains false; do not start Kaggle inference yet.
