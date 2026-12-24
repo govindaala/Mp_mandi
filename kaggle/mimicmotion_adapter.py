@@ -88,6 +88,35 @@ def patch_video_writer(utils_file: str | Path) -> None:
     path.write_text(source.replace(old_body, new_body), encoding="utf-8")
 
 
+def patch_checkpoint_loader(loader_file: str | Path) -> None:
+    """Use PyTorch's weights-only loader without the upstream invalid safe_globals call."""
+    path = Path(loader_file)
+    source = path.read_text(encoding="utf-8")
+    old = `    # Implement safe globals whitelist
+    if hasattr(torch.serialization, "safe_globals"):
+        allowed_modules = ['torch', 'collections', '__main__', 'mimicmotion']
+        with torch.serialization.safe_globals(*allowed_modules):
+            checkpoint = torch.load(infer_config.ckpt_path, map_location="cpu", weights_only=True)
+    else:
+        checkpoint = torch.load(infer_config.ckpt_path, map_location="cpu", weights_only=True)
+`
+    new = `    # MP Mandi compatibility: load tensor-only state dict using PyTorch's
+    # restricted weights-only unpickler. The upstream safe_globals call passes
+    # module-name strings as positional args, which breaks on current PyTorch.
+    checkpoint = torch.load(
+        infer_config.ckpt_path, map_location="cpu", weights_only=True
+    )
+`
+    if new in source:
+        return
+    count = source.count(old)
+    if count != 1:
+        raise RuntimeError(
+            f"Unexpected MimicMotion checkpoint loader; expected one exact patch target, found {count}."
+        )
+    path.write_text(source.replace(old, new), encoding="utf-8")
+
+
 def force_dwpose_cpu(detector_file: str | Path) -> None:
     """Run ONNX pose extraction on CPU so the T4 is reserved for MimicMotion."""
     path = Path(detector_file)
@@ -117,6 +146,7 @@ def checkout_upstream(work_dir: Path) -> Path:
         raise RuntimeError(f"MimicMotion revision mismatch: {actual}")
     patch_cpu_vae_decode(repo_dir / "mimicmotion/pipelines/pipeline_mimicmotion.py")
     patch_video_writer(repo_dir / "mimicmotion/utils/utils.py")
+    patch_checkpoint_loader(repo_dir / "mimicmotion/utils/loader.py")
     force_dwpose_cpu(repo_dir / "mimicmotion/dwpose/dwpose_detector.py")
     return repo_dir
 
