@@ -39,9 +39,16 @@ jobs:
           if not os.environ.get("HF_TOKEN"): blockers.append("GitHub Environment secret HF_TOKEN is missing")
           if not os.environ.get("KAGGLE_USERNAME"): blockers.append("KAGGLE_USERNAME secret is missing")
           if not os.environ.get("KAGGLE_KEY"): blockers.append("KAGGLE_API secret is missing")
-          for p in ("test_inputs/source_video.mp4", "test_inputs/reference_sheet.png"):
-              import pathlib
-              if not pathlib.Path(p).is_file(): blockers.append(f"required input missing: {p}")
+          inputs = {
+              "Batter bach payega #herdarkside #cricketlover #sareelook #fastbowler #viralreels.mp4": 4583959,
+              "1798074610680.png": 4296367,
+          }
+          for p, expected_size in inputs.items():
+              path = __import__("pathlib").Path(p)
+              if not path.is_file():
+                  blockers.append(f"required input missing: {p}")
+              elif path.stat().st_size != expected_size:
+                  blockers.append(f"input size mismatch: {p} ({path.stat().st_size} != {expected_size})")
           if blockers:
               print("::error::Smoke test blocked before Kaggle API/GPU startup:")
               for x in blockers: print(" - "+x)
@@ -57,8 +64,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p kaggle/input_dataset
-          cp test_inputs/source_video.mp4 kaggle/input_dataset/source_video.mp4
-          cp test_inputs/reference_sheet.png kaggle/input_dataset/reference_sheet.png
+          cp "Batter bach payega #herdarkside #cricketlover #sareelook #fastbowler #viralreels.mp4" kaggle/input_dataset/source_video.mp4
+          cp "1798074610680.png" kaggle/input_dataset/reference_sheet.png
           umask 077
           printf '%s' "$HF_TOKEN" > kaggle/input_dataset/hf_token.txt
           python - <<'PY'

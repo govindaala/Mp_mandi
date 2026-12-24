@@ -207,7 +207,9 @@ def run_candidate(video: Path, reference: Path, output_dir: Path,
     install_runtime_dependencies(repo_dir)
 
     # Download only after caller has passed the explicit preflight gate.
-    # Download directly into the pinned checkout: avoid a second multi-GB copy.\n    weights = download_weights(repo_dir, repo_dir)\n
+    # Download directly into the pinned checkout to avoid a second multi-GB copy.
+    weights = download_weights(repo_dir, repo_dir)
+
     config = work_dir / "mp_mandi_mimicmotion.yaml"
     write_inference_config(config, video, reference, fps, resolution=resolution)
     raw_output = work_dir / "mimicmotion_output"
