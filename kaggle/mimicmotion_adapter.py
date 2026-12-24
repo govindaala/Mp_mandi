@@ -85,7 +85,7 @@ def install_runtime_dependencies(repo_dir: Path) -> None:
     # Kaggle's preinstalled torch/torchvision are deliberately retained.
     run([
         sys.executable, "-m", "pip", "install", "--disable-pip-version-check",
-        "diffusers==0.27.0", "transformers==4.44.2", "tokenizers==0.19.1",
+        "diffusers==0.27.0", "transformers==4.49.0", "tokenizers==0.21.1",
         "huggingface_hub==0.25.2", "decord==0.6.0", "einops", "omegaconf",
         "onnxruntime", "--only-binary=tokenizers"
     ], cwd=repo_dir)
