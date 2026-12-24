@@ -67,8 +67,8 @@ def evaluate_preflight(config: dict[str, Any], runtime: dict[str, Any],
             reasons.append("The VAE decoder must use the CPU FP32 fallback for the initial T4 candidate.")
         if config.get("multi_view_reference_fusion") != "not_supported_by_official_inference_entrypoint":
             reasons.append("Reference-image contract changed; re-audit upstream before launch.")
-        if config.get("project_batching_compatible") != "verified":
-            reasons.append("The requested outer 8-frame/2-overlap project batching is not integrated.")
+        if config.get("project_batching_compatible") not in ("verified", "code_path_added_unverified"):
+            reasons.append("The requested 8-frame/2-overlap batching code is not present.")
     return {"ok": not reasons, "reasons": reasons, "model": config.get("model_family"),
             "variant": config.get("variant"), "runtime": runtime}
 

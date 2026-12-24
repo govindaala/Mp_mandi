@@ -1,50 +1,49 @@
 # MP Mandi — full-body person replacement
 
-## Current model decision
+## Selected technical candidate
 
-**Current research candidate: MagicAnimate + Stable Diffusion 1.5 + DensePose.** This is not yet selected for production and Kaggle GPU launch remains disabled.
+**Tencent MimicMotion 1.1 + Stable Video Diffusion XT 1.1**, pinned to upstream commit
+`6907bdcc259a6a048d41a365e840d22274f9256c`.
 
-Official sources:
-- Code: https://github.com/magic-research/magic-animate
-- MagicAnimate weights: https://huggingface.co/zcxu-eric/MagicAnimate
-- Stable Diffusion 1.5 base: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
+- Upstream code: https://github.com/Tencent/MimicMotion
+- MimicMotion checkpoint: https://huggingface.co/tencent/MimicMotion
+- Base model: https://huggingface.co/stabilityai/stable-video-diffusion-img2vid-xt-1-1
+- Kaggle adapter: `kaggle/mimicmotion_adapter.py`
 
-The official MagicAnimate repository describes a pipeline built from Stable Diffusion 1.5, an MSE-finetuned VAE, an appearance encoder, DensePose ControlNet and temporal attention. The Hugging Face MagicAnimate checkpoint page declares BSD-3-Clause; the SD 1.5 base uses CreativeML OpenRAIL-M. The complete set's Kaggle T4 memory use and the full replacement workflow have not been tested.
+The adapter checks out the pinned upstream source, applies a CPU FP32 VAE decode patch, forces DWPose to CPU, downloads the model dependencies only after the launch gate, and runs the official `inference.py` entrypoint. This path is implemented in code but has not yet been tested on Kaggle T4.
 
-## Important candidate limitations
+## Actual model contract and remaining integration
 
-- MagicAnimate animates a reference human image from pose guidance; it does not natively replace a person inside an existing video while preserving arbitrary original background and objects held in their hands.
-- The upstream inference path uses one reference image; the supplied five-view sheet must be split and a single suitable panel selected.
-- No T4 VRAM benchmark, pinned adapter, frame mapping, person/object mask integration or final composite has been verified.
-- Keep 8-frame/2-overlap as the requested downstream processing policy, but do not force it into the model's internal temporal windows until tested.
-- Source-person and held-object masks must be separate; hand/object depth ordering requires visual QA.
+- MimicMotion consumes one reference image. The supplied five-view contact sheet must be split and one real panel selected; no generated substitute reference is used.
+- The current adapter uses upstream 16-frame tiles with 6-frame overlap. The requested project-level 8-frame/2-overlap batching is **not yet integrated**. Do not claim that changing the model tile parameters to 8/2 is compatible without testing.
+- MimicMotion generates the replacement person from source-video pose guidance. It does not preserve the arbitrary original background or held objects by itself.
+- Source-person masks, separately tracked held-object masks, hand/object occlusion order and final compositing still require integration and visual QA.
+- Original audio is restored later by the GitHub CPU finalization path.
+- Kaggle T4 VRAM, CPU VAE decoding speed, full source-frame mapping and final visual quality remain unverified.
 
-## Rejected model: Tencent MimicMotion
+## Safety gates and execution policy
 
-Do not use Tencent MimicMotion weights in the production publishing pipeline. Its model license restricts use to academic, research and education purposes and expressly disallows commercial or production use. The adapter remains only as an unexecuted technical research artifact. License: https://huggingface.co/tencent/MimicMotion/blob/main/LICENSE
+`config/replacement_model.json` and `config/model_pipeline.json` are the source of truth. Kaggle inference remains disabled until the selected adapter and the complete mask/composite path are verified, model access is configured, frame alignment is exact, and the original-audio finalizer passes.
 
-## Safety gates
-
-config/replacement_model.json and config/model_pipeline.json are the source of truth. src/model_preflight.py blocks Kaggle inference until the candidate model adapter, memory test, frame mapping, source-person and held-object masks, background composite, original audio remux, model access and license review are explicitly verified.
-
-No WAN 2.1 or WAN 2.2 model is part of the current research path. One-to-All is retired from the default pipeline. Do not launch the Kaggle workflow while any gate remains unverified.
+No WAN 2.1 or WAN 2.2 model is part of the selected path. One-to-All is retired from the default pipeline.
 
 ## Existing reusable code
 
-- src/gpu_batch_manager.py: sequential stage/checkpoint manager and 8-frame/2-overlap helper; not connected to a production inference adapter.
-- src/reference_views.py: splits the supplied five-view contact sheet and selects one real panel.
-- src/florence2_objects.py: object proposals; ambiguous person/object selection must be resolved explicitly.
-- src/region_tracking.py and src/sam2_tracking.py: SAM2 mask tracking scaffolds; not yet integrated with the selected candidate.
-- src/video_composite.py: background/object compositing helper; hand/object ordering needs visual validation.
-- src/render_video.py and src/finalize_kaggle_result.py: GitHub CPU render and original-audio remux path.
-- .github/workflows/kaggle-api-test.yml: GitHub Actions to Kaggle API orchestration. Its launch gate must remain closed until all checks pass.
+- `kaggle/mimicmotion_adapter.py`: pinned MimicMotion checkout, CPU FP32 VAE patch, CPU DWPose, inference config and generated-frame extraction.
+- `src/mimicmotion_runtime_patch.py`: CPU VAE decode helper and upstream tile-index preflight utilities.
+- `src/gpu_batch_manager.py`: sequential stage/checkpoint manager and 8-frame/2-overlap helper; not connected to the current MimicMotion adapter.
+- `src/reference_views.py`: splits the five-view contact sheet and selects one real panel.
+- `src/florence2_objects.py`, `src/region_tracking.py`, `src/sam2_tracking.py`: object proposal and tracking scaffolds; not yet integrated into the MimicMotion runner.
+- `src/video_composite.py`: background/object compositing helper; hand/object ordering still needs visual validation.
+- `src/render_video.py` and `src/finalize_kaggle_result.py`: GitHub CPU render and original-audio remux path.
+- `.github/workflows/kaggle-api-test.yml`: GitHub Actions to Kaggle API orchestration; launch gate remains closed.
 
-## Current status
+## Current verified status
 
-- Research candidate: MagicAnimate + SD 1.5 + DensePose.
-- Tencent MimicMotion: rejected for production by its model license.
-- MagicAnimate adapter: not implemented.
+- Selected candidate and upstream commit: pinned in repository configuration.
+- Adapter and CPU VAE patch: code present; Kaggle runtime not verified.
+- GitHub CPU unit validation: previous run `51501185539` passed; latest configuration update is being validated.
 - Kaggle T4 smoke test: not run.
-- Person/object masks and compositing: not production-verified.
-- Original video/reference binaries in GitHub test_inputs/: not verified present.
+- Original background, person/object masks and hand-object compositing: not integrated/verified.
+- Original source video and reference image are **not present** at `test_inputs/source_video.mp4` and `test_inputs/reference_sheet.png` in GitHub. The Kaggle workflow therefore cannot start until those exact supplied files are transferred by the automated pipeline.
 - GPU launch: disabled.

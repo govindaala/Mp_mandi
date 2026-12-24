@@ -29,7 +29,8 @@ def main() -> None:
     print("MODEL_PREFLIGHT=" + json.dumps(report, indent=2), flush=True)
     if not report["ok"]:
         raise RuntimeError(
-            "GPU inference blocked before model download. The MimicMotion adapter is implemented but not T4-verified; source-person/held-object masks, compositing, and frame alignment "
+            "GPU inference blocked before model download. The MimicMotion adapter is not implemented "
+            "and is not T4-verified; source-person/held-object masks, compositing, and frame alignment "
             "are also not production-verified."
         )
 
