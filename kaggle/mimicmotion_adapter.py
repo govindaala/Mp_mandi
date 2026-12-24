@@ -28,16 +28,59 @@ def run(command: Sequence[str], cwd: Path | None = None) -> None:
 
 
 def patch_cpu_vae_decode(pipeline_file: str | Path) -> None:
-    """Keep temporal VAE decoding on CPU in FP32 to avoid the T4 16GB VAE peak."""
+    """Decode on the Kaggle T4 in small FP16 chunks, with a safe CPU fallback."""
     path = Path(pipeline_file)
     source = path.read_text(encoding="utf-8")
-    old = "            self.vae.decoder.to(device)\n            frames = self.decode_latents(latents, num_frames, decode_chunk_size)"
-    new = (
-        "            # MP Mandi low-VRAM patch: decode on CPU in FP32.\n"
-        "            self.vae.to(device='cpu', dtype=torch.float32)\n"
-        "            latents = latents.to(device='cpu', dtype=torch.float32)\n"
-        "            frames = self.decode_latents(latents, num_frames, decode_chunk_size)"
-    )
+    old = "            self.vae.decoder.to(device)\\n            frames = self.decode_latents(latents, num_frames, decode_chunk_size)"
+    new = """            # MP Mandi: keep VAE decode on the T4; small chunks limit peak VRAM.
+            import time
+            _vae_started = time.perf_counter()
+            if torch.cuda.is_available() and str(device).startswith("cuda"):
+                try:
+                    self.vae.decoder.to(device)
+                    _vae_dtype = next(self.vae.decoder.parameters()).dtype
+                    _decode_chunk = min(int(decode_chunk_size or 2), 2)
+                    torch.cuda.reset_peak_memory_stats(device)
+                    torch.cuda.synchronize(device)
+                    frames = self.decode_latents(
+                        latents.to(device=device, dtype=_vae_dtype),
+                        num_frames,
+                        _decode_chunk,
+                    )
+                    torch.cuda.synchronize(device)
+                    print(
+                        "MIMIC_TIMING_VAE_DECODE_GPU_SECONDS="
+                        + str(round(time.perf_counter() - _vae_started, 3)),
+                        "VAE_GPU_PEAK_ALLOCATED_MB="
+                        + str(round(torch.cuda.max_memory_allocated(device) / 1048576, 1)),
+                        flush=True,
+                    )
+                except torch.cuda.OutOfMemoryError:
+                    print("VAE_GPU_OOM_FALLBACK=CPU_FP32", flush=True)
+                    self.vae.decoder.to("cpu", dtype=torch.float32)
+                    torch.cuda.empty_cache()
+                    frames = self.decode_latents(
+                        latents.to(device="cpu", dtype=torch.float32),
+                        num_frames,
+                        1,
+                    )
+                    print(
+                        "MIMIC_TIMING_VAE_DECODE_CPU_FALLBACK_SECONDS="
+                        + str(round(time.perf_counter() - _vae_started, 3)),
+                        flush=True,
+                    )
+            else:
+                self.vae.decoder.to("cpu", dtype=torch.float32)
+                frames = self.decode_latents(
+                    latents.to(device="cpu", dtype=torch.float32), num_frames, 1
+                )
+                print(
+                    "MIMIC_TIMING_VAE_DECODE_CPU_SECONDS="
+                    + str(round(time.perf_counter() - _vae_started, 3)),
+                    flush=True,
+                )
+            self.vae.decoder.to("cpu")
+"""
     if new in source:
         return
     count = source.count(old)
@@ -313,7 +356,7 @@ def run_candidate(video: Path, reference: Path, output_dir: Path,
         "generated_video": str(generated[0]),
         "tile_frames": 16,
         "tile_overlap": 6,
-        "vae_decode": "CPU FP32 patch applied; Kaggle T4 runtime still unverified",
+        "vae_decode": "Kaggle T4 FP16 decode in 2-frame chunks; automatic CPU FP32 fallback on CUDA OOM",
         "limitations": [
             "one reference image only",
             "no original background/person mask",
