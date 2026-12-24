@@ -58,11 +58,11 @@
       "runtime": "Kaggle T4 16GB candidate",
       "gpu_load": true,
       "unload_after": true,
-      "status": "research_candidate_not_implemented",
-      "tile_frames": 16,
-      "tile_overlap_frames": 6,
+      "status": "research_adapter_components_in_progress",
+      "tile_frames": 8,
+      "tile_overlap_frames": 2,
       "official_16_frame_unet_min_vram_gb": 8,
-      "vae_decoder": "CPU FP32 patch implemented; Kaggle T4 runtime validation required",
+      "vae_decoder": "CPU FP32 full-VAE offload patch added; Kaggle T4 runtime validation required",
       "known_gaps": [
         "no Kaggle T4 VRAM test",
         "no production adapter",
@@ -71,9 +71,10 @@
         "single reference image only"
       ],
       "base_model_repository": "stabilityai/stable-video-diffusion-img2vid-xt-1-1",
-      "upstream_revision": "pin required before integration",
-      "official_entrypoint": "demo.py",
-      "official_config": "MagicAnimate upstream configs; inspect and pin before adapter"
+      "upstream_revision": "6907bdcc259a6a048d41a365e840d22274f9256c",
+      "official_entrypoint": "inference.py",
+      "official_config": "configs/test.yaml",
+      "official_config_note": "Do not use previous MagicAnimate config reference."
     },
     {
       "order": 5,
@@ -134,7 +135,7 @@
     "do_not_run_both_by_default": true,
     "do_not_launch_until": [
       "MimicMotion adapter implemented against a pinned upstream commit",
-      "16-frame U-Net and CPU VAE decode pass Kaggle T4 smoke test",
+      "8-frame/2-overlap U-Net tile and CPU FP32 VAE decode pass Kaggle T4 smoke test",
       "five-view to single-reference selection validated",
       "source-to-generated frame count and timestamps mapped exactly",
       "person and held-object masks pass sampled-frame visual QA",

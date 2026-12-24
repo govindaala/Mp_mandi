@@ -4,7 +4,7 @@
   "model_family": "Tencent MimicMotion",
   "variant": "MimicMotion 1.1 with 16-frame U-Net tiles; CPU VAE decode candidate",
   "code_repository": "https://github.com/Tencent/MimicMotion",
-  "upstream_revision": "pin required before adapter integration",
+  "upstream_revision": "6907bdcc259a6a048d41a365e840d22274f9256c",
   "checkpoint_repository": "tencent/MimicMotion",
   "base_model_repository": "stabilityai/stable-video-diffusion-img2vid-xt-1-1",
   "pose_models": [
@@ -13,13 +13,13 @@
   ],
   "target_runtime": "Kaggle T4 16GB",
   "precision": "float16",
-  "upstream_tile_frames": 16,
-  "upstream_tile_overlap_frames": 6,
+  "upstream_tile_frames": 8,
+  "upstream_tile_overlap_frames": 2,
   "project_requested_batch_frames": 8,
   "project_requested_batch_overlap_frames": 2,
-  "project_batching_compatible": "not_yet_verified",
-  "vae_decode_device": "cpu_candidate",
-  "vae_cpu_offload_implemented": "not_implemented",
+  "project_batching_compatible": "code_path_added_unverified",
+  "vae_decode_device": "cpu_fp32",
+  "vae_cpu_offload_implemented": "implemented_unverified",
   "reference_image_count": 1,
   "multi_view_reference_fusion": "not_supported_by_official_inference_entrypoint",
   "source_video_is_pose_driver": true,
@@ -36,13 +36,14 @@
   "allow_gpu_launch": false,
   "production_adapter_status": "not_implemented",
   "notes": [
-    "Selected for technical research/testing only; not yet proven on Kaggle T4.",
-    "One reference image is consumed; split the supplied five-view sheet and select the most suitable view.",
-    "The generator does not preserve arbitrary original background or held objects; masks, occlusion and compositing remain separate required stages.",
-    "Do not launch full inference until adapter, CPU VAE path, requested 8-frame/2-overlap mapping, masks, compositing and frame alignment are verified.",
-    "WAN 2.1 and WAN 2.2 are excluded from the selected path."
+    "Upstream MimicMotion source is pinned to commit 6907bdcc259a6a048d41a365e840d22274f9256c.",
+    "The local CPU VAE decode patch moves the full VAE to CPU FP32 and decodes in small chunks; Kaggle T4 runtime and wall-clock cost remain unverified.",
+    "The initial requested 8-frame/2-overlap tile configuration is being tested against upstream temporal indexing; do not launch until its minimum-length edge case passes.",
+    "One reference image is consumed; the supplied five-view sheet must be split and a real panel selected.",
+    "Generated frames do not preserve arbitrary source background or held objects; separate masks and compositing remain unverified.",
+    "No WAN 2.1 or WAN 2.2 dependency is part of this candidate."
   ],
-  "official_entrypoint": "demo.py",
+  "official_entrypoint": "inference.py",
   "official_config": "configs/test.yaml",
   "person_object_mask_status": "not_implemented",
   "compositing_status": "not_implemented",
@@ -58,5 +59,6 @@
       "https://huggingface.co/stabilityai/stable-video-diffusion-img2vid-xt-1-1"
     ]
   },
-  "license_review_status": "research_only"
+  "license_review_status": "research_only",
+  "official_source_commit_url": "https://github.com/Tencent/MimicMotion/commit/6907bdcc259a6a048d41a365e840d22274f9256c"
 }

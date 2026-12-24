@@ -20,7 +20,7 @@ class ModelPreflightTests(unittest.TestCase):
             "production_adapter_status": "not_implemented",
             "precision": "float16",
             "upstream_tile_frames": 16,
-            "vae_decode_device": "cpu_candidate",
+            "vae_decode_device": "cpu_fp32",
             "multi_view_reference_fusion": "not_supported_by_official_inference_entrypoint",
             "project_batching_compatible": "not_yet_verified",
         }
