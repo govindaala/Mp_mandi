@@ -15,7 +15,7 @@ def detect_objects(image_path: str | Path, model_id: str = "microsoft/Florence-2
     try:
         import torch
         from PIL import Image
-        from transformers import AutoProcessor, Florence2ForConditionalGeneration
+        from transformers import AutoModelForCausalLM, AutoProcessor
     except ImportError as exc:
         raise RuntimeError(
             "Florence-2 dependencies missing. Install transformers, einops, timm, "
@@ -29,7 +29,7 @@ def detect_objects(image_path: str | Path, model_id: str = "microsoft/Florence-2
     selected_device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     dtype = torch.float16 if selected_device.startswith("cuda") else torch.float32
     processor = AutoProcessor.from_pretrained(model_id, trust_remote_code=True)
-    model = Florence2ForConditionalGeneration.from_pretrained(
+    model = AutoModelForCausalLM.from_pretrained(
         model_id, torch_dtype=dtype, trust_remote_code=True
     ).to(selected_device).eval()
     task = "<OD>"
