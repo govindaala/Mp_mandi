@@ -1,25 +1,24 @@
 {
   "schema_version": 2,
-  "status": "candidate_not_production",
-  "model_family": "Tencent MimicMotion",
-  "variant": "MimicMotion_1-1 with 16-frame inference tiles",
-  "code_repository": "https://github.com/Tencent/MimicMotion",
-  "upstream_revision": "6907bdcc259a6a048d41a365e840d22274f9256c",
-  "checkpoint_repository": "tencent/MimicMotion",
-  "base_model_repository": "stabilityai/stable-video-diffusion-img2vid-xt-1-1",
+  "status": "candidate_research_only",
+  "model_family": "MagicAnimate (evaluation candidate; not yet selected for production)",
+  "variant": "MagicAnimate temporal human image animation + SD 1.5 + DensePose",
+  "code_repository": "https://github.com/magic-research/magic-animate",
+  "upstream_revision": "main (pin before adapter integration)",
+  "checkpoint_repository": "zcxu-eric/MagicAnimate",
+  "base_model_repository": "stable-diffusion-v1-5/stable-diffusion-v1-5",
   "pose_models": [
-    "yzd-v/DWPose: yolox_l.onnx",
-    "yzd-v/DWPose: dw-ll_ucoco_384.onnx"
+    "DensePose (MagicAnimate upstream pipeline)"
   ],
   "target_runtime": "Kaggle T4 16GB",
   "precision": "float16",
-  "upstream_tile_frames": 16,
-  "upstream_tile_overlap_frames": 6,
+  "upstream_tile_frames": null,
+  "upstream_tile_overlap_frames": null,
   "project_requested_batch_frames": 8,
   "project_requested_batch_overlap_frames": 2,
   "project_batching_compatible": "not_yet_verified",
-  "vae_decode_device": "cpu_candidate",
-  "vae_cpu_offload_implemented": "implemented_not_runtime_verified",
+  "vae_decode_device": "not_assessed",
+  "vae_cpu_offload_implemented": "not_implemented",
   "reference_image_count": 1,
   "multi_view_reference_fusion": "not_supported_by_official_inference_entrypoint",
   "source_video_is_pose_driver": true,
@@ -34,22 +33,38 @@
   ],
   "memory_evidence": "Official README: 16-frame U-Net minimum 8GB VRAM; VAE decoder requires 16GB unless decoded on CPU. No Kaggle T4 run verified.",
   "allow_gpu_launch": false,
-  "production_adapter_status": "implemented_not_runtime_verified",
+  "production_adapter_status": "not_implemented",
   "notes": [
-    "Selected only as the next controlled research candidate; not approved for production or GPU launch.",
-    "MimicMotion is not WAN-based, but depends on Stable Video Diffusion XT 1.1, a separate large base model.",
-    "Official inference uses one reference image and source-video pose guidance; it does not fuse a five-view reference sheet.",
-    "Official sample config uses 72 output frames with 6-frame overlap. The 16-frame U-Net tile mode and CPU VAE route need explicit implementation and T4 validation.",
-    "MimicMotion generates a new human video; it does not itself preserve the original background or arbitrary held objects.",
-    "Do not download weights, push a GPU kernel, or start inference until the adapter, CPU VAE decode, frame mapping, disk estimate and preflight tests pass.",
-    "One-to-All and all Wan2.1/Wan2.2 code paths are retired from the selected path and must not be called.",
-    "Generation adapter alone is not sufficient for production: source-person masks, held-object masks, background composite and hand/object occlusion must be implemented and visually validated.",
-    "A pinned inference adapter and CPU FP32 VAE decode patch are now committed, but neither has run on Kaggle T4; do not mark verified until the GPU smoke test and full frame alignment checks pass.",
-    "The required Stable Video Diffusion XT 1.1 Hugging Face repository is gated and requires agreeing to the Stability AI license and authenticated Hugging Face access. No HF token provisioning path is configured in the current GitHub-to-Kaggle workflow."
+    "MagicAnimate is only the next research candidate, not production-approved or proven to run on Kaggle T4.",
+    "Official MagicAnimate repository uses Stable Diffusion 1.5, MSE-finetuned VAE, appearance encoder, DensePose ControlNet and temporal attention checkpoint.",
+    "Hugging Face MagicAnimate checkpoint repository declares BSD-3-Clause; SD 1.5 base uses CreativeML OpenRAIL-M. Review all terms before any deployment.",
+    "No official Kaggle T4 VRAM result was found; 9.98GB MagicAnimate checkpoint repo size is not the total runtime memory or download footprint.",
+    "MagicAnimate animates a reference human using pose guidance; it does not natively replace a person inside a source video while preserving arbitrary original background and held objects. Requires independently validated masks and compositing.",
+    "One reference image only; the supplied five-view sheet is split and a single suitable panel selected until a true multi-view method is available.",
+    "Do not enable Kaggle GPU launch until T4 smoke test, adapter, source frame alignment, person/object masks, compositing, audio restoration, model license and model access all pass.",
+    "Do not use Tencent MimicMotion weights in production: its license limits them to academic, research and education purposes and expressly disallows commercial or production use.",
+    "No WAN 2.1 or WAN 2.2 dependencies are part of the selected research path."
   ],
   "official_entrypoint": "inference.py",
   "official_config": "configs/test.yaml",
   "person_object_mask_status": "not_implemented",
   "compositing_status": "not_implemented",
-  "hf_access_status": "blocked_gated_repo_token_not_provisioned"
+  "hf_access_status": "public_model_repo_access_not_runtime_verified",
+  "license_status": {
+    "code": "BSD-3-Clause",
+    "checkpoint": "BSD-3-Clause (Hugging Face model card metadata)",
+    "base_model": "CreativeML OpenRAIL-M",
+    "usage_note": "Review all upstream license terms and usage restrictions before production; this is not legal advice.",
+    "references": [
+      "https://github.com/magic-research/magic-animate",
+      "https://huggingface.co/zcxu-eric/MagicAnimate",
+      "https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5"
+    ]
+  },
+  "rejected_candidate": {
+    "name": "Tencent MimicMotion 1.1",
+    "reason": "Tencent model weights license limits use to academic, research and education; prohibits commercial/production use.",
+    "usage": "Do not use in production publishing pipeline. Retain adapter only as a technical research artifact, do not run or publish its outputs.",
+    "license_source": "https://huggingface.co/tencent/MimicMotion/blob/main/LICENSE"
+  }
 }

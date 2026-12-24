@@ -2,8 +2,6 @@ import json
 import unittest
 from pathlib import Path
 
-from src.model_preflight import evaluate_preflight, read_model_config
-
 
 class ModelPipelinePlanTests(unittest.TestCase):
     def test_pipeline_is_sequential_and_gpu_models_are_unloaded(self):
@@ -17,32 +15,27 @@ class ModelPipelinePlanTests(unittest.TestCase):
         self.assertFalse(data["target_runtime"]["launch_enabled"])
         self.assertGreaterEqual(len(data["selection_policy"]["do_not_launch_until"]), 6)
 
-    def test_mimicmotion_is_selected_and_wan_is_not_in_default_path(self):
+    def test_magic_animate_is_research_candidate_not_production(self):
+        data = json.loads(Path("config/replacement_model.json").read_text())
+        self.assertEqual(data["model_family"], "MagicAnimate (evaluation candidate; not yet selected for production)")
+        self.assertFalse(data["allow_gpu_launch"])
+        self.assertEqual(data["production_adapter_status"], "not_implemented")
+        self.assertEqual(data["base_model_repository"], "stable-diffusion-v1-5/stable-diffusion-v1-5")
+        self.assertEqual(data["license_status"]["code"], "BSD-3-Clause")
+        self.assertEqual(data["license_status"]["base_model"], "CreativeML OpenRAIL-M")
+
+    def test_mimicmotion_is_rejected_for_production_by_license(self):
+        data = json.loads(Path("config/replacement_model.json").read_text())
+        rejected = data["rejected_candidate"]
+        self.assertEqual(rejected["name"], "Tencent MimicMotion 1.1")
+        self.assertIn("prohibits commercial/production use", rejected["reason"])
+
+    def test_no_wan_and_no_gpu_launch(self):
         data = json.loads(Path("config/model_pipeline.json").read_text())
-        self.assertIn("Tencent MimicMotion", data["selection_policy"]["default_full_body_candidate"])
-        generation = next(s for s in data["stages"] if s["name"] == "full_body_motion_generation")
-        self.assertEqual(generation["base_model_repository"],
-                         "stabilityai/stable-video-diffusion-img2vid-xt-1-1")
+        self.assertFalse(data["target_runtime"]["launch_enabled"])
         serialized = json.dumps(data).lower()
         self.assertNotIn("wan2.1", serialized)
         self.assertNotIn("wan2.2", serialized)
-
-    def test_mimicmotion_preflight_fails_closed(self):
-        config = read_model_config()
-        self.assertEqual(config["model_family"], "Tencent MimicMotion")
-        self.assertFalse(config["allow_gpu_launch"])
-        runtime = {
-            "cuda_available": True,
-            "gpu_count": 1,
-            "gpus": [{"index": 0, "name": "Tesla T4", "total_memory_bytes": 16 * 1024**3,
-                      "compute_capability": [7, 5]}],
-            "free_disk_bytes": 100 * 1024**3,
-        }
-        report = evaluate_preflight(config, runtime)
-        self.assertFalse(report["ok"])
-        self.assertTrue(any("not production-ready" in reason for reason in report["reasons"]))
-        self.assertTrue(any("adapter" in reason for reason in report["reasons"]))
-        self.assertTrue(any("8-frame/2-overlap" in reason for reason in report["reasons"]))
 
 
 if __name__ == "__main__":
