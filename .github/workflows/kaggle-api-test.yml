@@ -112,12 +112,43 @@ jobs:
           mkdir -p kaggle-output
           kaggle kernels output "$KAGGLE_USERNAME/$KAGGLE_KERNEL_SLUG" -p kaggle-output
 
-      - name: Publish MP4 and logs as GitHub artifact
+      - name: Locate and unpack Kaggle inference payload
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          find kaggle-output -maxdepth 3 -type f -printf '%p %s bytes\\n'
+          payload="$(find kaggle-output -type f -name 'mp_mandi_payload.zip' -print -quit)"
+          test -n "$payload" || { echo "::error::Kaggle payload ZIP not found"; exit 1; }
+          mkdir -p kaggle-payload
+          unzip -q "$payload" -d kaggle-payload
+          test -d kaggle-payload/mp_mandi_payload/generated_frames
+          test -d kaggle-payload/mp_mandi_payload/person_masks
+          test -d kaggle-payload/mp_mandi_payload/held_object_masks
+
+      - name: Install GitHub CPU render dependencies
+        if: success()
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --disable-pip-version-check numpy opencv-python-headless
+
+      - name: Render final video on GitHub CPU and restore original audio
+        if: success()
+        run: |
+          python -m src.finalize_kaggle_result \\
+            --payload kaggle-payload/mp_mandi_payload \\
+            --source test_inputs/source_video.mp4 \\
+            --output final_replacement.mp4
+
+      - name: Publish final MP4 and diagnostic payload as GitHub artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mp-mandi-kaggle-result
+          name: mp-mandi-final-video
           path: |
+            final_replacement.mp4
             kaggle-output/**
+            kaggle-payload/mp_mandi_payload/result_manifest.json
           if-no-files-found: warn
           retention-days: 14
