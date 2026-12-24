@@ -93,23 +93,30 @@ def install_runtime_dependencies(repo_dir: Path) -> None:
 def download_weights(repo_dir: Path, cache_dir: Path) -> dict:
     from huggingface_hub import hf_hub_download, snapshot_download
 
+    token = os.environ.get("HF_TOKEN")
+    if not token:
+        raise RuntimeError(
+            "HF_TOKEN is missing. Stable Video Diffusion XT 1.1 is a gated Hugging Face model; "
+            "accept its license and provide an authenticated token through a secure runtime secret."
+        )
+
     models = cache_dir / "models"
     models.mkdir(parents=True, exist_ok=True)
     svd_dir = models / "stable-video-diffusion-img2vid-xt-1-1"
     snapshot_download(
         repo_id=BASE_MODEL, local_dir=str(svd_dir),
-        local_dir_use_symlinks=False
+        local_dir_use_symlinks=False, token=token
     )
     mimic_ckpt = hf_hub_download(
         repo_id=CHECKPOINT_REPO, filename="MimicMotion_1-1.pth",
-        local_dir=str(models)
+        local_dir=str(models), token=token
     )
     pose_dir = models / "DWPose"
     pose_dir.mkdir(parents=True, exist_ok=True)
     pose_files = {}
     for filename in ("yolox_l.onnx", "dw-ll_ucoco_384.onnx"):
         pose_files[filename] = hf_hub_download(
-            repo_id=POSE_REPO, filename=filename, local_dir=str(pose_dir)
+            repo_id=POSE_REPO, filename=filename, local_dir=str(pose_dir), token=token
         )
     return {
         "base_model": str(svd_dir),

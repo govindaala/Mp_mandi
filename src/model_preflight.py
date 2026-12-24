@@ -12,7 +12,7 @@ from typing import Any
 def read_model_config(path: str | Path = "config/replacement_model.json") -> dict[str, Any]:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     required = ("status", "model_family", "variant", "checkpoint_repository",
-                "base_model_repository", "allow_gpu_launch", "production_adapter_status")
+                "base_model_repository", "allow_gpu_launch", "production_adapter_status", "person_object_mask_status", "compositing_status", "hf_access_status")
     missing = [key for key in required if key not in data]
     if missing:
         raise ValueError(f"Model config missing fields: {', '.join(missing)}")
