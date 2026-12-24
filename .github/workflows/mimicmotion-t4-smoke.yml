@@ -2,6 +2,13 @@ name: MimicMotion — Kaggle T4 candidate smoke test
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/mimicmotion-t4-smoke.yml'
+      - 'config/replacement_model.json'
+      - 'kaggle/kernel/**'
+      - 'kaggle/**'
 
 permissions:
   contents: read
@@ -104,7 +111,7 @@ jobs:
             code=$?
             set -e
             echo "$status"
-            if grep -Eqi "Permission ['\\"]?kernels\\.get['\\"]? was denied|kernels\\.get.*denied" <<< "$status"; then
+            if grep -Eqi 'kernels\.get.*denied|Permission.*kernels\.get' <<< "$status"; then
               echo "::error::Kaggle token can push/update kernels but cannot read kernel status. Replace KAGGLE_API with a token that includes kernels.get (or kernels.viewer) for the same Kaggle account; confirm notebook ownership matches KAGGLE_USERNAME."
               exit 1
             fi
