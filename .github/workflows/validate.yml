@@ -25,7 +25,7 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          notebook = json.loads(Path('kaggle/MP_Mandi_First_Test.ipynb').read_text())
+          notebook = json.loads(Path('kaggle/kernel/MP_Mandi_API_Worker.ipynb').read_text())
           assert notebook['nbformat'] == 4
           for cell in notebook['cells']:
               if cell['cell_type'] == 'code':
