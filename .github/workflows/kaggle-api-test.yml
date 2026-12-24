@@ -152,10 +152,7 @@ jobs:
       - name: Render final video on GitHub CPU and restore original audio
         if: success()
         run: |
-          python -m src.finalize_kaggle_result \\
-            --payload kaggle-payload/mp_mandi_payload \\
-            --source test_inputs/source_video.mp4 \\
-            --output final_replacement.mp4
+          python -m src.finalize_kaggle_result --payload kaggle-payload/mp_mandi_payload --source test_inputs/source_video.mp4 --output final_replacement.mp4
 
       - name: Publish final MP4 and diagnostic payload as GitHub artifact
         if: always()
