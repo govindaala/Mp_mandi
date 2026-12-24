@@ -8,11 +8,15 @@ time. It is implemented but still requires a Kaggle T4 smoke test.
 from __future__ import annotations
 
 import inspect
-import torch
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    import torch
 
 
-def cpu_fp32_decode_latents(self, latents: torch.Tensor, num_frames: int,
-                            decode_chunk_size: int = 2) -> torch.Tensor:
+def cpu_fp32_decode_latents(self, latents: Any, num_frames: int,
+                            decode_chunk_size: int = 2) -> Any:
+    import torch
     if decode_chunk_size < 1:
         raise ValueError("decode_chunk_size must be positive")
     # Keep both post-quant convolution and temporal decoder on CPU. Moving only
