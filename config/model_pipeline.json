@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "target_runtime": {
     "provider": "Kaggle",
     "gpu": "NVIDIA T4 16GB",
@@ -16,7 +16,7 @@
       "original background outside replacement mask",
       "original audio"
     ],
-    "reference_images_desired": "2-4 photos from different angles",
+    "reference_images_desired": "five-view contact sheet supplied; selected model currently consumes one reference image only",
     "source_video_is_motion_driver": true
   },
   "stages": [
@@ -32,90 +32,81 @@
     },
     {
       "order": 2,
-      "name": "object_understanding",
-      "model": "Florence-2-base (microsoft/Florence-2-base)",
-      "purpose": "Candidate automatic description/phrase grounding for objects held by the selected person; only needed to identify arbitrary objects before segmentation",
-      "runtime": "Kaggle T4 GPU, short stage",
-      "gpu_load": true,
-      "unload_after": true,
-      "status": "code_integrated_not_t4_tested",
-      "decision": "Florence-2 base object detection adapter is integrated. It returns boxes/labels; ambiguous person/object selections must be resolved explicitly. T4 memory/runtime and detection quality remain untested."
+      "name": "reference_selection",
+      "model": "MimicMotion official single-image input",
+      "purpose": "Split five-view sheet and select one front-facing image; multi-view fusion unsupported upstream",
+      "runtime": "GitHub Actions CPU",
+      "gpu_load": false,
+      "unload_after": false,
+      "status": "existing_reference_views_utility_requires_validation"
     },
     {
       "order": 3,
-      "name": "person_and_object_masks",
-      "model": "SAM 2.1 small",
-      "purpose": "Track separately prompted person and held-object boxes through the source video; produce per-region masks and fail if any frame is lost.",
-      "runtime": "Kaggle T4 GPU, sequential stage",
-      "gpu_load": true,
-      "unload_after": true,
-      "status": "box_prompt_tracking_integrated_not_t4_tested",
-      "decision": "Separate box-prompt masks are now supported by region_tracking.py. The job must provide distinct person/object boxes. No nearest-mask copying is used; any lost frame fails closed. SAM2 checkpoint, T4 FP16 path and occlusion quality remain unvalidated."
+      "name": "pose_preprocessing",
+      "model": "DWPose ONNX (YOLOX-L + DW-LL-UCOCO-384)",
+      "purpose": "Extract source-video whole-body pose and reference-image pose",
+      "runtime": "Kaggle CPU/ONNX candidate",
+      "gpu_load": false,
+      "unload_after": false,
+      "status": "not_integrated_into_current_runner"
     },
     {
       "order": 4,
-      "name": "pose_preprocessing",
-      "model": "One-to-All upstream VitPose whole-body ONNX + YOLOv10m ONNX",
-      "purpose": "Extract body/hand/face pose and align the reference person to the source motion",
-      "runtime": "Kaggle CPU/ONNX first; GPU only if benchmark proves necessary",
-      "gpu_load": false,
-      "unload_after": false,
-      "status": "adapter_calls_upstream_preprocessor_but_weights_not_downloaded"
+      "name": "full_body_motion_generation",
+      "model": "Tencent MimicMotion 1.1 + Stable Video Diffusion XT 1.1",
+      "purpose": "Generate replacement person from one reference image and source-video pose guidance",
+      "runtime": "Kaggle T4 16GB candidate",
+      "gpu_load": true,
+      "unload_after": true,
+      "status": "research_selected_adapter_not_implemented",
+      "tile_frames": 16,
+      "tile_overlap_frames": 6,
+      "official_16_frame_unet_min_vram_gb": 8,
+      "vae_decoder": "CPU candidate; implementation and runtime validation required",
+      "known_gaps": [
+        "VAE CPU decode not wired",
+        "no five-view identity fusion",
+        "no original-background preservation",
+        "no explicit arbitrary held-object conditioning",
+        "not T4 tested"
+      ]
     },
     {
       "order": 5,
-      "name": "full_body_identity_motion_generation",
-      "model": "One-to-All Animation 1.3B_2 + Wan2.1 T2V 1.3B base",
-      "purpose": "Generate the replacement person using one reference image and the original video's pose/motion",
-      "runtime": "Kaggle T4 16GB GPU",
+      "name": "person_and_object_masks",
+      "model": "SAM 2.1 small candidate",
+      "purpose": "Track source person and held object separately for later compositing",
+      "runtime": "Kaggle T4 sequential stage",
       "gpu_load": true,
       "unload_after": true,
-      "status": "experimental_fp16_adapter_code_present_not_runtime_verified",
-      "reference_images_supported": 1,
-      "known_gap": "No separate conditioning for the original held object; object interaction is not guaranteed."
+      "status": "existing_tracking_scaffold_not_integrated_with_MimicMotion",
+      "known_gap": "Object/hand depth order and accurate masks are not guaranteed."
     },
     {
       "order": 6,
-      "name": "face_swap_alternative",
-      "model": "DreamID-V-Wan-1.3B-Faster",
-      "purpose": "Alternative face-only replacement when the requested job is face swap, or a separately evaluated face-quality branch; not the default whole-body replacement stage",
-      "runtime": "Kaggle T4 16GB GPU candidate",
-      "gpu_load": true,
-      "unload_after": true,
-      "status": "researched_not_integrated_or_runtime_verified",
-      "requirements": [
-        "Wan2.1 1.3B base",
-        "dreamidv_faster.pth",
-        "DWPose ONNX detector and pose models"
-      ],
-      "known_gap": "Official task is swapface; it does not replace the full body. Official checkpoint file is about 5.69 GB; full repository model bundle is about 12.9 GB. Do not add to the default path."
+      "name": "identity_and_mask_compositing",
+      "model": null,
+      "purpose": "Composite generated person into original background and restore source object pixels only where masks are valid",
+      "runtime": "GitHub Actions CPU/OpenCV/FFmpeg",
+      "gpu_load": false,
+      "unload_after": false,
+      "status": "existing_code_requires_MimicMotion_frame_alignment_and_visual_validation"
     },
     {
       "order": 7,
-      "name": "identity_and_mask_compositing",
-      "model": null,
-      "purpose": "Use separate person/object masks; restore source background and original held-object pixels around the generated replacement, then blend edges",
-      "runtime": "GitHub Actions CPU/OpenCV/FFmpeg; optional Kaggle CPU",
-      "gpu_load": false,
-      "unload_after": false,
-      "status": "person_composite_and_object_restore_code_integrated_not_visual_quality_validated",
-      "known_gap": "SAM2 masks must be checked for hand/object overlap; object pixels are restored above the generated person, but hand-object depth ordering and hand segmentation are not inferred automatically."
-    },
-    {
-      "order": 8,
       "name": "final_render_and_audio",
       "model": null,
-      "purpose": "Validate complete frame sequence, render with FFmpeg, remux original audio, probe final output",
+      "purpose": "Validate full frame sequence, render with FFmpeg, remux original audio and probe output",
       "runtime": "GitHub Actions CPU",
       "gpu_load": false,
       "unload_after": false,
       "status": "renderer_and_frame_validation_code_present"
     },
     {
-      "order": 9,
+      "order": 8,
       "name": "quality_gate",
-      "model": "Optional face-embedding similarity checker (license review required)",
-      "purpose": "Compare reference identity with sampled output frames and flag identity drift; not a substitute for visual QA",
+      "model": "Optional face/identity similarity checker; license review required",
+      "purpose": "Flag identity drift and incomplete frames; visual QA still required",
       "runtime": "CPU ONNX preferred",
       "gpu_load": false,
       "unload_after": false,
@@ -131,28 +122,29 @@
       "torch.cuda.ipc_collect",
       "record peak and free VRAM"
     ],
-    "download_policy": "download only the model required for the selected branch; keep weights in Kaggle working storage only for that session unless persistent cache is explicitly configured"
+    "download_policy": "download only MimicMotion and its required SVD/DWPose dependencies after all preflight gates; do not cache in repo"
   },
   "selection_policy": {
-    "default_full_body_candidate": "One-to-All Animation 1.3B_2",
-    "face_only_alternative": "DreamID-V-Wan-1.3B-Faster",
+    "default_full_body_candidate": "Tencent MimicMotion 1.1 (16-frame U-Net tiles; CPU VAE path pending)",
+    "face_only_alternative": null,
     "do_not_run_both_by_default": true,
     "do_not_launch_until": [
-      "T4 FP16 smoke test passes",
-      "SAM2 small FP16 mask test passes",
-      "held-object mask/composite test passes",
-      "frame count and audio handoff pass",
-      "actual upload-to-output workflow is connected",
-      "automatic subject selection policy and manual correction path are tested",
-      "object masks are visually confirmed to exclude unwanted hand/background pixels"
+      "MimicMotion adapter implemented against a pinned upstream commit",
+      "16-frame U-Net and CPU VAE decode pass Kaggle T4 smoke test",
+      "five-view to single-reference selection validated",
+      "source-to-generated frame count and timestamps mapped exactly",
+      "person and held-object masks pass sampled-frame visual QA",
+      "background compositing and hand/object occlusion validated",
+      "original audio remux and final MP4 probe pass",
+      "GitHub-to-Kaggle API input and output handoff verified"
     ]
   },
   "not_selected_or_not_needed": [
-    "Stand-In 14B: too large for 16GB T4; not a default candidate",
-    "One-to-All 14B: too large for 16GB T4",
-    "SAM2.1 large: unnecessary first choice for T4; use small candidate",
-    "RVM: generic human matting overlaps with SAM2 mask role; keep out of default pipeline",
-    "Cutie/XMem: possible mask-tracking fallback, not needed until SAM2 fails occlusion tests",
-    "InsightFace: optional QA only; model-weight licensing requires review"
+    "WAN 2.2 Animate: explicitly removed from selected path",
+    "WAN 2.1 / One-to-All: retired; do not download or invoke",
+    "CHAMP: not selected; published VRAM requirements exceed Kaggle T4 budget",
+    "MagicAnimate: not selected; no demonstrated fit to full source-person replacement requirements",
+    "SAM2.1 large: too costly for first T4 candidate",
+    "RVM: overlaps with SAM2 mask role; keep out until needed"
   ]
 }
