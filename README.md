@@ -53,3 +53,33 @@ Do not launch Kaggle GPU inference until the selected model, required weights, d
 - The adapter explicitly rejects anything other than one reference image. The current upstream inference path does not combine multiple reference photos.
 - The source video is converted into pose-skeleton control frames. The upstream model is not given the original held objects as a separate conditioning input. Therefore, preservation of a guitar, book, phone, or other object in the person's hands is not supported or guaranteed.
 - FP16 execution, T4 stability, output quality, identity consistency, background compositing, and object handling are not yet runtime-validated. `allow_gpu_launch` remains false; do not start Kaggle inference yet.
+
+
+## Model inventory and Kaggle execution order
+
+The complete research-backed stage registry is `config/model_pipeline.json`. It is a plan and safety contract; it does not mean every checkpoint has been downloaded or every adapter is production-ready.
+
+### Selected order
+
+1. **Florence-2-base (0.23B, candidate):** inspect sampled frames, caption the held object and provide phrase-grounding boxes. Load only for object discovery, then unload. It is not yet integrated.
+2. **SAM 2.1 small (46M, candidate):** propagate separate person and held-object masks through the source video. The repository has a SAM2 tracking scaffold, but currently requires a starting point and has no automatic person/object selection UI. Checkpoint, T4 FP16 path and object-mask workflow are not yet validated. Unload after masks.
+3. **One-to-All pose preprocessing:** use the upstream VitPose whole-body ONNX and YOLOv10m ONNX assets to prepare reference/motion inputs. The adapter calls the upstream preprocessing code; the ONNX files are not included or downloaded yet.
+4. **One-to-All Animation 1.3B_2 + Wan2.1 T2V 1.3B:** primary full-body motion/identity candidate. The experimental FP16 adapter is present, but no Kaggle T4 execution has verified it. Current upstream adapter accepts exactly one reference photo and does not condition on the original held object.
+5. **CPU compositing and FFmpeg:** preserve original audio and render only after frame/mask integrity checks. Basic person-mask compositing and final frame renderer exist; separate held-object restoration/layer ordering still needs implementation and tests.
+
+### Optional alternative, not in the default full-body path
+
+**DreamID-V-Wan-1.3B-Faster** is a face-swap model, not a whole-body replacement model. Its official instructions use a Wan2.1 1.3B base, a DreamID-V checkpoint, DWPose ONNX assets and a single-GPU inference command at 832×480. The Faster checkpoint is about 5.69 GB (the published repository bundle is about 12.9 GB). It is a useful face-only comparison candidate, but is not integrated and is not yet proven on Kaggle T4. Do not download it for the default full-body job.
+
+### Present in this repository vs. still missing
+
+- Code present: One-to-All experimental adapter; GPU stage manager; SAM2 tracking scaffold; basic video compositor; frame-sequence validation; FFmpeg render/audio-remux code; model preflight and model-stage registry.
+- Not yet downloaded or runtime-tested: One-to-All base/checkpoint weights; One-to-All pose ONNX assets; SAM 2.1 small checkpoint; Florence-2 weights; DreamID-V weights.
+- Not yet implemented: automatic person/object selection; separate object masks and hand/object occlusion ordering; multi-reference fusion; tested end-to-end Kaggle adapter; upload page connected to inference.
+- No WAN 2.2 model is part of this selected plan. The selected full-body candidate uses Wan2.1 T2V 1.3B as its base.
+
+### GPU memory lifecycle
+
+Only one GPU-heavy model may be resident at a time: Florence-2 (if needed) → unload → SAM 2.1 (if needed) → unload → One-to-All generator → unload. Pose ONNX preprocessing and final rendering should run on CPU where practical. The optional DreamID-V branch is an alternative face-only job, not another model to keep resident alongside One-to-All.
+
+Kaggle launch remains disabled until the T4 FP16 smoke test, separate object/person mask test, object restoration/compositing test, frame-count/audio handoff and complete workflow are validated.
