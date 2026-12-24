@@ -36,3 +36,10 @@ Do not launch Kaggle GPU inference until the selected model, required weights, d
 - Transformer attention fallback: https://github.com/ssj9596/One-to-All-Animation/blob/main/video-generation/opensora/model_variants/wanx_diffusers_src/transformer_wan_refextractor_2d_controlnet_last_prefix.py
 - Pipeline: https://github.com/ssj9596/One-to-All-Animation/blob/main/video-generation/opensora/sample/pipeline_wanx_vhuman_tokenreplace.py
 - Upstream README showcase: https://github.com/ssj9596/One-to-All-Animation#-showcase
+
+
+## Output integrity checks
+
+- `src/output_validation.py` checks that generated PNG frames start at zero, are numbered without gaps, and match the expected source frame count when supplied.
+- `src/render_video.py` now refuses to render an incomplete or incorrectly numbered frame sequence and counts source frames with FFprobe before encoding.
+- These checks protect the final render from silently producing a shorter video when a generated frame is missing. They do not validate visual identity, object interaction, or temporal quality.
