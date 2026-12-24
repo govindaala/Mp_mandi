@@ -58,11 +58,11 @@
       "runtime": "Kaggle T4 16GB candidate",
       "gpu_load": true,
       "unload_after": true,
-      "status": "research_selected_adapter_not_implemented",
+      "status": "adapter_implemented_runtime_unverified",
       "tile_frames": 16,
       "tile_overlap_frames": 6,
       "official_16_frame_unet_min_vram_gb": 8,
-      "vae_decoder": "CPU candidate; implementation and runtime validation required",
+      "vae_decoder": "CPU FP32 patch implemented; Kaggle T4 runtime validation required",
       "known_gaps": [
         "VAE CPU decode not wired",
         "no five-view identity fusion",

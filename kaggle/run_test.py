@@ -1,13 +1,14 @@
 """Kaggle worker entrypoint.
 
-The previous One-to-All/Wan2.x runner is retired. This entrypoint intentionally
-fails before downloading weights until a pinned MimicMotion adapter, CPU VAE
-decode path, and frame-alignment tests are implemented and approved.
+The pinned MimicMotion inference adapter is present, but full source-person/
+held-object masking and compositing are not yet production-ready. This entrypoint
+fails closed before downloading weights until every end-to-end gate passes.
 """
 from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+
 from src.model_preflight import read_model_config, evaluate_preflight, inspect_runtime
 
 
@@ -16,7 +17,6 @@ def main() -> None:
     parser.add_argument("--video", required=True)
     parser.add_argument("--reference-sheet", required=True)
     parser.add_argument("--output", default="/kaggle/working/mp_mandi_result.mp4")
-    parser.add_argument("--skip-install", action="store_true")
     args = parser.parse_args()
 
     video = Path(args.video)
@@ -29,12 +29,17 @@ def main() -> None:
     print("MODEL_PREFLIGHT=" + json.dumps(report, indent=2), flush=True)
     if not report["ok"]:
         raise RuntimeError(
-            "GPU inference blocked before any model download. "
-            "MimicMotion adapter/CPU-VAE/frame mapping are not production-ready."
+            "GPU inference blocked before model download. The MimicMotion adapter is implemented "
+            "but not T4-verified; source-person/held-object masks, compositing, and frame alignment "
+            "are also not production-verified."
         )
 
-    # Deliberately fail closed until the real adapter is added and tested.
-    raise RuntimeError("Preflight passed, but no production MimicMotion inference adapter is installed.")
+    # This is intentionally not wired until the generated-person mask, source-object
+    # occlusion, and final payload contract are validated as one complete pipeline.
+    raise RuntimeError(
+        "All preflight flags were unexpectedly enabled, but the complete mask/composite "
+        "payload runner is not wired. Refusing to spend GPU time on a partial output."
+    )
 
 
 if __name__ == "__main__":

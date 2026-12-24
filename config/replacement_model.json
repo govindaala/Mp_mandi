@@ -19,7 +19,7 @@
   "project_requested_batch_overlap_frames": 2,
   "project_batching_compatible": "not_yet_verified",
   "vae_decode_device": "cpu_candidate",
-  "vae_cpu_offload_implemented": "not_yet_implemented",
+  "vae_cpu_offload_implemented": "implemented_not_runtime_verified",
   "reference_image_count": 1,
   "multi_view_reference_fusion": "not_supported_by_official_inference_entrypoint",
   "source_video_is_pose_driver": true,
@@ -34,7 +34,7 @@
   ],
   "memory_evidence": "Official README: 16-frame U-Net minimum 8GB VRAM; VAE decoder requires 16GB unless decoded on CPU. No Kaggle T4 run verified.",
   "allow_gpu_launch": false,
-  "production_adapter_status": "not_implemented",
+  "production_adapter_status": "implemented_not_runtime_verified",
   "notes": [
     "Selected only as the next controlled research candidate; not approved for production or GPU launch.",
     "MimicMotion is not WAN-based, but depends on Stable Video Diffusion XT 1.1, a separate large base model.",
@@ -43,7 +43,8 @@
     "MimicMotion generates a new human video; it does not itself preserve the original background or arbitrary held objects.",
     "Do not download weights, push a GPU kernel, or start inference until the adapter, CPU VAE decode, frame mapping, disk estimate and preflight tests pass.",
     "One-to-All and all Wan2.1/Wan2.2 code paths are retired from the selected path and must not be called.",
-    "Generation adapter alone is not sufficient for production: source-person masks, held-object masks, background composite and hand/object occlusion must be implemented and visually validated."
+    "Generation adapter alone is not sufficient for production: source-person masks, held-object masks, background composite and hand/object occlusion must be implemented and visually validated.",
+    "A pinned inference adapter and CPU FP32 VAE decode patch are now committed, but neither has run on Kaggle T4; do not mark verified until the GPU smoke test and full frame alignment checks pass."
   ],
   "official_entrypoint": "inference.py",
   "official_config": "configs/test.yaml",
