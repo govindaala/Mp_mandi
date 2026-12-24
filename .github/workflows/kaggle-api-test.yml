@@ -19,10 +19,11 @@ concurrency:
 jobs:
   kaggle-api-run:
     runs-on: ubuntu-latest
+    environment: github-pages
     timeout-minutes: 360
     env:
       KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
-      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_API }}
       KAGGLE_KERNEL_SLUG: mp-mandi-first-test
       KAGGLE_DATASET_SLUG: mp-mandi-first-test-inputs
 
@@ -41,6 +42,7 @@ jobs:
           echo "GitHub inputs found. Kaggle will be controlled only through its API."
 
       - name: Install Kaggle API client
+        id: install_kaggle
         run: python -m pip install --disable-pip-version-check --upgrade kaggle
 
       - name: Build private Kaggle input dataset from GitHub files
@@ -106,7 +108,7 @@ jobs:
           exit 1
 
       - name: Download Kaggle result through API
-        if: always()
+        if: always() && steps.install_kaggle.outcome == 'success'
         continue-on-error: true
         run: |
           mkdir -p kaggle-output
