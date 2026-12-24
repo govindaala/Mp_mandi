@@ -17,8 +17,9 @@ This repository is being rebuilt around a replacement model that can run within 
 - `src/render_video.py` — CPU-side FFmpeg frame rendering and original-audio remuxing.
 - `src/sam2_tracking.py` — SAM 2.1 video mask tracking utility.
 - `src/video_composite.py` — mask compositing and original-audio restoration utility.
+- `src/job_inputs.py` — validates source video/reference images and packages a durable job manifest; it does not start inference.
 
-The mask and compositing helpers are retained as general utilities; they are not a replacement-generation pipeline by themselves.
+The input packager, mask tracking and compositing helpers are reusable pipeline components; they are not a replacement-generation pipeline by themselves. The public upload page and model adapter remain blocked until single-/multi-reference behavior, object interaction and the actual output handoff are validated.
 
 ## Validation policy
 
