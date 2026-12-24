@@ -31,11 +31,11 @@ def patch_cpu_vae_decode(pipeline_file: str | Path) -> None:
     """Keep temporal VAE decoding on CPU in FP32 to avoid the T4 16GB VAE peak."""
     path = Path(pipeline_file)
     source = path.read_text(encoding="utf-8")
-    old = "            self.vae.decoder.to(device)\n            frames = self.decode_latents(latents, num_frames, decode_chunk_size)"
+    old = "            self.vae.decoder.to(device)\\n            frames = self.decode_latents(latents, num_frames, decode_chunk_size)"
     new = (
-        "            # MP Mandi low-VRAM patch: decode on CPU in FP32.\n"
-        "            self.vae.to(device='cpu', dtype=torch.float32)\n"
-        "            latents = latents.to(device='cpu', dtype=torch.float32)\n"
+        "            # MP Mandi low-VRAM patch: decode on CPU in FP32.\\n"
+        "            self.vae.to(device='cpu', dtype=torch.float32)\\n"
+        "            latents = latents.to(device='cpu', dtype=torch.float32)\\n"
         "            frames = self.decode_latents(latents, num_frames, decode_chunk_size)"
     )
     if new in source:
@@ -82,16 +82,15 @@ def checkout_upstream(work_dir: Path) -> Path:
 
 
 def install_runtime_dependencies(repo_dir: Path) -> None:
-    # Kaggle's preinstalled torch/torchvision are deliberately retained.
+    # Keep Kaggle's preinstalled torch/torchvision. These pins deliberately
+    # satisfy both legacy diffusers.cached_download and Transformers' hub floor.
     run([
         sys.executable, "-m", "pip", "install", "--disable-pip-version-check",
-        "diffusers==0.27.0", "transformers==4.49.0", "tokenizers==0.21.1",
+        "diffusers==0.27.0", "transformers==4.46.3", "tokenizers==0.20.3",
         "huggingface_hub==0.25.2", "decord==0.6.0", "einops", "omegaconf",
         "onnxruntime", "--only-binary=tokenizers"
     ], cwd=repo_dir)
-    # Fail before downloading multi-GB model weights if the pinned libraries
-    # cannot import together. Diffusers 0.27 requires cached_download, which
-    # was removed from huggingface_hub 0.26+.
+    # Stop before multi-GB weight downloads unless all imports work together.
     run([
         sys.executable, "-c",
         "import diffusers, transformers, huggingface_hub; "
