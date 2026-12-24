@@ -85,6 +85,38 @@ jobs:
           PY
           kaggle datasets create -p kaggle/input_dataset --dir-mode zip ||             kaggle datasets version -p kaggle/input_dataset -m "MimicMotion T4 smoke inputs $GITHUB_SHA" --dir-mode zip
 
+      - name: Wait until Kaggle input dataset is READY and verify uploaded files
+        shell: bash
+        run: |
+          set -euo pipefail
+          dataset="$KAGGLE_USERNAME/$KAGGLE_DATASET_SLUG"
+          ready=0
+          for attempt in $(seq 1 60); do
+            status="$(kaggle datasets status "$dataset" 2>&1 || true)"
+            echo "Dataset status attempt $attempt: $status"
+            if grep -Eqi '(^|[^A-Z])ready([^A-Z]|$)' <<< "$status"; then
+              ready=1
+              break
+            fi
+            if grep -Eqi 'PROCESSING_ERROR|ERROR' <<< "$status"; then
+              echo "::error::Kaggle dataset processing failed: $status"
+              exit 1
+            fi
+            sleep 10
+          done
+          if (( ready == 0 )); then
+            echo "::error::Kaggle input dataset did not become READY within 10 minutes."
+            exit 1
+          fi
+          files="$(kaggle datasets files "$dataset" --page-size 100)"
+          echo "$files"
+          for required in source_video.mp4 reference_sheet.png hf_token.txt; do
+            if ! grep -Fq "$required" <<< "$files"; then
+              echo "::error::Dataset is READY but missing required file: $required"
+              exit 1
+            fi
+          done
+
       - name: Prepare Kaggle kernel metadata
         run: |
           python - <<'PY'
