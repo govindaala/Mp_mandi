@@ -38,7 +38,7 @@ jobs:
           test -s test_inputs/source_video.mp4 || { echo "::error::Missing test_inputs/source_video.mp4"; exit 1; }
           test -s test_inputs/reference_sheet.png || { echo "::error::Missing test_inputs/reference_sheet.png"; exit 1; }
           test -n "$KAGGLE_USERNAME" || { echo "::error::GitHub secret KAGGLE_USERNAME is not configured"; exit 1; }
-          test -n "$KAGGLE_KEY" || { echo "::error::GitHub secret KAGGLE_KEY is not configured"; exit 1; }
+          test -n "$KAGGLE_KEY" || { echo "::error::GitHub secret KAGGLE_API (mapped to KAGGLE_KEY) is not configured"; exit 1; }
           echo "GitHub inputs found. Kaggle will be controlled only through its API."
 
       - name: Install Kaggle API client
