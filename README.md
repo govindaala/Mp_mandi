@@ -27,7 +27,7 @@ To run the official dev set from GitHub Actions, configure these repository Acti
 | `JUDGE_API_KEY` | Judge API key |
 | `JUDGE_MODEL` | Judge model name |
 
-The existing `KAGGLE_USERNAME` and `KAGGLE_API_TOKEN` repository secrets are not deleted by this code replacement. They are retained for Kaggle API operations, but the official PLE evaluator supplies the competition model credentials during Stage 2; Kaggle API credentials do not replace the Hugging Face token or model proxy needed for local dev evaluation.
+The existing `KAGGLE_USERNAME` and `KAGGLE_API` repository secrets are not deleted by this code replacement. They are retained for Kaggle API operations, but the official PLE evaluator supplies the competition model credentials during Stage 2; Kaggle API credentials do not replace the Hugging Face token or model proxy needed for local dev evaluation.
 
 ## GitHub Actions
 

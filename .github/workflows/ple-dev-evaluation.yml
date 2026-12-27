@@ -20,6 +20,7 @@ jobs:
   evaluate:
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    environment: github-pages
     steps:
       - name: Checkout submission
         uses: actions/checkout@v4
@@ -35,18 +36,20 @@ jobs:
           python-version: "3.12"
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
-      - name: Verify required secrets
+      - name: Verify Hugging Face access and local model proxy
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           MODEL_PROXY_URL: ${{ secrets.MODEL_PROXY_URL }}
           MODEL_PROXY_KEY: ${{ secrets.MODEL_PROXY_KEY }}
         run: |
-          for name in HF_TOKEN MODEL_PROXY_URL MODEL_PROXY_KEY; do
-            if [ -z "${!name}" ]; then
-              echo "::error::Missing repository Actions secret: $name"
-              exit 1
-            fi
-          done
+          if [ -z "$HF_TOKEN" ]; then
+            echo "::error::HF_TOKEN is missing from the github-pages environment."
+            exit 1
+          fi
+          if [ -z "$MODEL_PROXY_URL" ] || [ -z "$MODEL_PROXY_KEY" ]; then
+            echo "::error::The public dev-set run needs MODEL_PROXY_URL and MODEL_PROXY_KEY for local use of the declared google-cloud model. KAGGLE_API and KAGGLE_USERNAME are not substitutes. Do not map Kaggle credentials into model proxy variables."
+            exit 1
+          fi
       - name: Free runner disk for PLE container images
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/chromium || true
@@ -57,7 +60,7 @@ jobs:
           AVAIL_GB=$(df -BG / | awk 'NR==2 {gsub("G","",$4); print $4}')
           MEM_GB=$(awk '/MemTotal/ {printf "%d", $2/1024/1024}' /proc/meminfo)
           if [ "$AVAIL_GB" -lt 25 ]; then
-            echo "::error::Only ${AVAIL_GB} GB disk available after cleanup; refusing to start the large PLE image download."
+            echo "::error::Only ${AVAIL_GB} GB disk available after cleanup; refusing to start large PLE image downloads."
             exit 1
           fi
           if [ "$MEM_GB" -lt 15 ]; then
