@@ -31,10 +31,10 @@ The existing `KAGGLE_USERNAME` and `KAGGLE_API_TOKEN` repository secrets are not
 
 ## GitHub Actions
 
-- **Validate PLE harness** runs on pushes and pull requests. It performs syntax, dependency, and submission-metadata checks only; it does not start a GPU job.
-- **Run PLE public dev set** is manual. Select `run_dev_eval=true` to run the official evaluator. It can take a long time and downloads large task images. The workflow checks available resources before running and commits the resulting `artifacts/` to `main` only after the official run finishes.
+- **PLE Agent Validation** runs on pushes and pull requests. It performs syntax, dependency, and submission-metadata checks only; it does not start a GPU job.
+- **PLE Public Dev Evaluation** is a separate manual workflow. Its default is one smoke task (`data-hall-mep-routing`). Set the `tasks` input to comma-separated official task IDs, or enter `all` to run all 29. It downloads large task images, so it checks available runner resources before starting. Successful runs commit the generated `artifacts/` to `main`.
 
-For the first evaluation, use one or a few task IDs from the official `ple-bench` task list rather than immediately launching all 29 tasks. A complete competition entry ultimately needs the full dev-set artifacts.
+A complete competition entry ultimately needs usable artifacts for all 29 public tasks. Each run preserves artifacts from tasks completed in earlier runs.
 
 ## Scoring strategy
 

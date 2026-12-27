@@ -1,0 +1,108 @@
+name: PLE Public Dev Evaluation
+
+on:
+  workflow_dispatch:
+    inputs:
+      tasks:
+        description: "Comma-separated PLE task IDs; use all for the complete 29-task dev set"
+        required: true
+        type: string
+        default: "data-hall-mep-routing"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ple-public-dev-evaluation
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout submission
+        uses: actions/checkout@v4
+      - name: Checkout official PLE evaluator
+        uses: actions/checkout@v4
+        with:
+          repository: google-research/ple
+          ref: main
+          path: ple-benchmark
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+      - name: Verify required secrets
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          MODEL_PROXY_URL: ${{ secrets.MODEL_PROXY_URL }}
+          MODEL_PROXY_KEY: ${{ secrets.MODEL_PROXY_KEY }}
+        run: |
+          for name in HF_TOKEN MODEL_PROXY_URL MODEL_PROXY_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing repository Actions secret: $name"
+              exit 1
+            fi
+          done
+      - name: Free runner disk for PLE container images
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/chromium || true
+          df -h /
+          free -h
+      - name: Check runner capacity before downloads
+        run: |
+          AVAIL_GB=$(df -BG / | awk 'NR==2 {gsub("G","",$4); print $4}')
+          MEM_GB=$(awk '/MemTotal/ {printf "%d", $2/1024/1024}' /proc/meminfo)
+          if [ "$AVAIL_GB" -lt 25 ]; then
+            echo "::error::Only ${AVAIL_GB} GB disk available after cleanup; refusing to start the large PLE image download."
+            exit 1
+          fi
+          if [ "$MEM_GB" -lt 15 ]; then
+            echo "::error::Only ${MEM_GB} GB RAM available; PLE tasks need about 16 GB."
+            exit 1
+          fi
+      - name: Install official PLE kit and Harbor
+        run: |
+          uv sync --project ple-benchmark
+          uv tool install harbor==0.20.0 --with websockets
+          docker info
+      - name: Run official PLE evaluator
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          MODEL_PROXY_URL: ${{ secrets.MODEL_PROXY_URL }}
+          MODEL_PROXY_KEY: ${{ secrets.MODEL_PROXY_KEY }}
+          TASKS: ${{ inputs.tasks }}
+        run: |
+          cd ple-benchmark
+          if [ "$TASKS" = "all" ]; then
+            uv run python eval/run.py ../ --trials 1 --attempts 2
+          else
+            uv run python eval/run.py ../ --tasks "$TASKS" --trials 1 --attempts 2
+          fi
+      - name: Upload dev artifacts and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ple-public-dev-results
+          path: |
+            artifacts/
+            ple-benchmark/runs/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Commit artifacts to main
+        if: success()
+        run: |
+          if [ ! -f artifacts/manifest.json ]; then
+            echo "::error::No official artifact manifest was produced."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add artifacts/
+          if ! git diff --cached --quiet; then
+            git commit -m "Add PLE public dev-set artifacts"
+            git push origin HEAD:main
+          fi
