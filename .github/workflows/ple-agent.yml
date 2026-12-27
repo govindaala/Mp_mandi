@@ -1,4 +1,4 @@
-name: PLE Agent Validation
+name: PLE Harness Static Validation
 
 on:
   push:
@@ -13,32 +13,41 @@ permissions:
 
 jobs:
   validate:
+    name: Validate official PLE harness files
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install dependencies
+      - name: Install exact harness dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt PyYAML
-      - name: Compile harness
+      - name: Compile Python source
         run: python -m compileall -q serve.py taskbridge.py
-      - name: Validate submission
+      - name: Validate PLE submission metadata
         run: |
           python - <<'PY'
-          import yaml
           from pathlib import Path
+          import yaml
           cfg = yaml.safe_load(Path("submission.yaml").read_text())
-          assert cfg["name"] == "mp-mandi-ple-agent"
-          assert cfg["model_api"] == "google-cloud/gemini-4-neon"
-          assert cfg["serve"] and cfg["install"]
+          assert isinstance(cfg, dict), "submission.yaml must be a YAML mapping"
+          assert cfg.get("name") == "mp-mandi-ple-agent"
+          assert cfg.get("model_api") == "google-cloud/gemini-4-neon"
+          assert set(cfg) <= {"name", "model_api", "install", "serve", "env"}
+          assert cfg.get("install") and cfg.get("serve")
           assert Path("serve.py").is_file()
           assert Path("taskbridge.py").is_file()
-          print("PLE submission metadata: valid")
+          print("Valid PLE entry metadata:", cfg["name"], cfg["model_api"])
           PY
       - name: Smoke-test imports
-        run: python -c "import openai, taskbridge; print('Harness imports: OK')"
+        run: python -c "import openai, websockets, taskbridge; print('PLE harness imports: OK')"
+      - name: Confirm no credentials are committed
+        run: |
+          if grep -RInE '(hf_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|BEGIN (RSA |EC )?PRIVATE KEY)' --exclude-dir=.git --exclude='*.md' .; then
+            echo "::error::Possible credential found in repository"
+            exit 1
+          fi
