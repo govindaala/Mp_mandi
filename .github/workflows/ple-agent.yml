@@ -1,0 +1,149 @@
+name: PLE Engineering Agent
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_dev_eval:
+        description: "Run the official PLE public dev-set evaluator (long-running)"
+        required: true
+        type: boolean
+        default: false
+      tasks:
+        description: "Optional task IDs separated by spaces; leave blank to run all 29"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ple-agent-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate harness and submission metadata
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install harness dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt PyYAML
+      - name: Compile all Python files
+        run: python -m compileall -q serve.py taskbridge.py
+      - name: Validate competition submission
+        run: |
+          python - <<'PY'
+          import yaml
+          from pathlib import Path
+          cfg = yaml.safe_load(Path("submission.yaml").read_text())
+          assert cfg["name"] == "mp-mandi-ple-agent"
+          assert cfg["model_api"] == "google-cloud/gemini-4-neon"
+          assert cfg["serve"]
+          assert cfg["install"]
+          assert Path("serve.py").is_file()
+          assert Path("taskbridge.py").is_file()
+          print("PLE submission metadata: valid")
+          print("Competition model:", cfg["model_api"])
+          PY
+      - name: Smoke-test imports
+        run: python -c "import openai, taskbridge; print('Harness imports: OK')"
+
+  public-dev-evaluation:
+    name: Official PLE public dev-set evaluation
+    if: github.event_name == 'workflow_dispatch' && inputs.run_dev_eval
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: google-research/ple
+          ref: main
+          path: ple-benchmark
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v5
+      - name: Check required secrets
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          MODEL_PROXY_URL: ${{ secrets.MODEL_PROXY_URL }}
+          MODEL_PROXY_KEY: ${{ secrets.MODEL_PROXY_KEY }}
+          JUDGE_BASE_URL: ${{ secrets.JUDGE_BASE_URL }}
+          JUDGE_API_KEY: ${{ secrets.JUDGE_API_KEY }}
+          JUDGE_MODEL: ${{ secrets.JUDGE_MODEL }}
+        run: |
+          for name in HF_TOKEN MODEL_PROXY_URL MODEL_PROXY_KEY JUDGE_BASE_URL JUDGE_API_KEY JUDGE_MODEL; do
+            if [ -z "${!name}" ]; then echo "::error::Missing repository Actions secret: $name"; exit 1; fi
+          done
+      - name: Prepare Harbor and official PLE kit
+        run: |
+          uv sync --project ple-benchmark
+          uv tool install harbor==0.20.0 --with websockets
+          uv tool run harbor --version
+          docker info
+      - name: Check runner resources before downloading task images
+        run: |
+          echo "Available disk:"
+          df -h /
+          echo "Memory:"
+          free -h
+          AVAIL_GB=$(df -BG / | awk 'NR==2 {gsub("G","",$4); print $4}')
+          MEM_GB=$(awk '/MemTotal/ {printf "%d", $2/1024/1024}' /proc/meminfo)
+          if [ "$AVAIL_GB" -lt 35 ]; then
+            echo "::error::Only ${AVAIL_GB} GB disk available. PLE task images need substantial disk; refusing to waste a long run."
+            exit 1
+          fi
+          if [ "$MEM_GB" -lt 15 ]; then
+            echo "::error::Only ${MEM_GB} GB RAM available; PLE evaluation needs about 16 GB."
+            exit 1
+          fi
+      - name: Run official PLE evaluator
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          MODEL_PROXY_URL: ${{ secrets.MODEL_PROXY_URL }}
+          MODEL_PROXY_KEY: ${{ secrets.MODEL_PROXY_KEY }}
+          JUDGE_BASE_URL: ${{ secrets.JUDGE_BASE_URL }}
+          JUDGE_API_KEY: ${{ secrets.JUDGE_API_KEY }}
+          JUDGE_MODEL: ${{ secrets.JUDGE_MODEL }}
+          TASKS: ${{ inputs.tasks }}
+        run: |
+          if [ -n "$TASKS" ]; then
+            uv run --project ple-benchmark python ple-benchmark/eval/run.py . --tasks $TASKS --trials 1 --attempts 2
+          else
+            uv run --project ple-benchmark python ple-benchmark/eval/run.py . --trials 1 --attempts 2
+          fi
+      - name: Upload PLE dev artifacts and run report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ple-dev-evaluation
+          path: |
+            artifacts/
+            runs/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Commit completed dev artifacts to main
+        if: success()
+        run: |
+          if [ ! -f artifacts/manifest.json ]; then
+            echo "::error::Official artifact manifest missing; refusing to commit incomplete artifacts."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add artifacts/
+          if git diff --cached --quiet; then
+            echo "No artifact changes to commit."
+          else
+            git commit -m "Add official PLE public dev-set artifacts"
+            git push origin HEAD:main
+          fi
